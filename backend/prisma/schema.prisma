@@ -1,0 +1,21 @@
+// Das Datenmodell für PostgreSQL. Aus dieser Datei erzeugt Prisma
+// die Tabellen (über Migrationen) und den typisierten Client (npx prisma generate).
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "cjs"
+  importFileExtension = ""
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id           String @id @default(uuid())
+  username     String @unique
+  passwordHash String
+
+  @@map("users")
+}

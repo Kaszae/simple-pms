@@ -21,3 +21,6 @@ yarn-error.log*
 
 # IntelliJ/WebStorm: persönliche Einstellungen
 .idea/workspace.xml
+
+# Von Prisma erzeugter Client (wird mit npx prisma generate neu erzeugt)
+backend/src/generated

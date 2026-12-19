@@ -1,14 +1,3 @@
-import { Schema, model } from 'mongoose';
-
-interface IUser {
-    username: string;
-    passwordHash: string;
-}
-
-const userSchema = new Schema<IUser>({
-    username: { type: String, required: true, unique: true },
-    passwordHash: { type: String, required: true },
-});
-
-export const User = model<IUser>("User", userSchema);
-// model oft für Methoden um auf Daten der Datenbank zuzugreifen, Interface IUser für Datenaufbau
+// Das eigentliche Modell steht jetzt in prisma/schema.prisma (model User).
+// Prisma erzeugt daraus den Typ – hier wird er nur für das Modul auth bereitgestellt.
+export type { User } from "../../generated/prisma/client";

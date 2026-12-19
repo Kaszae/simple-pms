@@ -1,4 +1,6 @@
 import express from 'express';
+import { connectDb } from './shared/db';
+import { authRoutes } from './modules/auth/auth.routes';
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
@@ -6,14 +8,24 @@ const PORT = Number(process.env.PORT) || 3000;
 app.use(express.json());
 
 // Später kommen hier dazu:
-// - Datenbankverbindung (src/shared)
 // - CORS, nur für die Adresse des Frontends
-// - die Routen der Module, z. B. app.use('/api/reservations', reservationRoutes)
+// - weitere Routen, z. B. app.use('/api/reservations', reservationRoutes)
 
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok' });
 });
 
-app.listen(PORT, () => {
-  console.log(`Backend läuft auf http://localhost:${PORT}`);
+app.use('/api/auth', authRoutes);
+
+// Erst die Datenbank verbinden, dann den Server starten
+async function start() {
+  await connectDb();
+  app.listen(PORT, () => {
+    console.log(`Backend läuft auf http://localhost:${PORT}`);
+  });
+}
+
+start().catch((error) => {
+  console.error('Start fehlgeschlagen:', error);
+  process.exit(1);
 });
