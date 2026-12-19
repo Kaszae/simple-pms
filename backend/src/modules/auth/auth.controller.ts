@@ -24,3 +24,8 @@ export async function loginUser(req: Request, res: Response) {
         throw error;
     }
 }
+
+// Gibt zurück, wer gerade angemeldet ist. Läuft hinter requireAuth, deshalb ist req.user gesetzt.
+export function getCurrentUser(req: Request, res: Response) {
+    res.json(req.user);
+}
