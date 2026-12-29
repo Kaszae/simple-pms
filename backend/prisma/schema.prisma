@@ -48,6 +48,8 @@ model Room {
   maxOccupancy Int         // höchstens so viele Personen
   outdoorArea  OutdoorArea
 
+  reservations Reservation[] // alle Reservierungen dieses Zimmers
+
   @@unique([hotel, roomNumber]) // Zimmernummer ist pro Hotel eindeutig
   @@map("rooms")
 }
@@ -61,5 +63,29 @@ model Guest {
   email     String? // optional, aber E-Mail ODER Telefon muss da sein (Prüfung im guest.service)
   phone     String? // optional
 
+  reservations Reservation[] // alle Reservierungen dieses Gastes
+
   @@map("guests")
+}
+
+// ---------- Reservierungen ----------
+
+model Reservation {
+  id            String   @id @default(uuid())
+  guestId       String
+  guest         Guest    @relation(fields: [guestId], references: [id])
+  roomId        String
+  room          Room     @relation(fields: [roomId], references: [id])
+  arrivalDate   DateTime @db.Date // nur Datum, ohne Uhrzeit
+  departureDate DateTime @db.Date // Abreisetag zählt nicht mehr als belegt
+  guestCount    Int      // Anzahl Personen
+  notes         String?  // Bemerkungen, z. B. "laktoseintolerant"
+
+  // Keine Doppelbuchung, Abreise nach Anreise und mindestens 1 Person
+  // werden direkt in PostgreSQL abgesichert (SQL in der Migration add_reservations),
+  // weil Prisma das nicht ausdrücken kann.
+
+  @@index([roomId])
+  @@index([guestId])
+  @@map("reservations")
 }
