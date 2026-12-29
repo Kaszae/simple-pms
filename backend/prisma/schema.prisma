@@ -51,3 +51,15 @@ model Room {
   @@unique([hotel, roomNumber]) // Zimmernummer ist pro Hotel eindeutig
   @@map("rooms")
 }
+
+// ---------- Gäste ----------
+
+model Guest {
+  id        String  @id @default(uuid())
+  firstName String
+  lastName  String
+  email     String? // optional, aber E-Mail ODER Telefon muss da sein (Prüfung im guest.service)
+  phone     String? // optional
+
+  @@map("guests")
+}

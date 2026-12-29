@@ -1,6 +1,8 @@
 import express from 'express';
 import { connectDb } from './shared/db';
 import { authRoutes } from './modules/auth/auth.routes';
+import { guestRoutes } from './modules/guests/guest.routes';
+import { requireAuth } from './shared/auth.middleware';
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
@@ -16,6 +18,9 @@ app.get('/api/health', (_req, res) => {
 });
 
 app.use('/api/auth', authRoutes);
+
+// Ab hier nur mit gültigem Token (requireAuth läuft vor allen Routen des Moduls)
+app.use('/api/guests', requireAuth, guestRoutes);
 
 // Erst die Datenbank verbinden, dann den Server starten
 async function start() {
