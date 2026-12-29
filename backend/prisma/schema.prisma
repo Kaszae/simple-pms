@@ -19,3 +19,35 @@ model User {
 
   @@map("users")
 }
+
+// ---------- Zimmer ----------
+
+enum Hotel {
+  HPJ
+  HJ2
+  HJaD
+}
+
+enum RoomType {
+  SINGLE      // Einzelzimmer
+  DOUBLE      // Doppelzimmer
+  DOUBLE_PLUS // Doppelzimmer Plus
+}
+
+enum OutdoorArea {
+  NONE    // keiner
+  BALCONY // Balkon
+  TERRACE // Terrasse
+}
+
+model Room {
+  id           String      @id @default(uuid())
+  hotel        Hotel
+  roomNumber   String      // Text, weil es Nummern wie "1a", "3N" oder "001" gibt
+  roomType     RoomType
+  maxOccupancy Int         // höchstens so viele Personen
+  outdoorArea  OutdoorArea
+
+  @@unique([hotel, roomNumber]) // Zimmernummer ist pro Hotel eindeutig
+  @@map("rooms")
+}
