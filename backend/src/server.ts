@@ -1,4 +1,5 @@
 import express from 'express';
+import cors from 'cors';
 import { connectDb } from './shared/db';
 import { authRoutes } from './modules/auth/auth.routes';
 import { guestRoutes } from './modules/guests/guest.routes';
@@ -9,11 +10,19 @@ import { requireAuth } from './shared/auth.middleware';
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
-app.use(express.json());
+// CORS: Der Browser lässt das Frontend (z. B. http://localhost:5173) nur mit dem Backend reden,
+// wenn das Backend diese Adresse ausdrücklich erlaubt. Erlaubt wird nur, was in CORS_ORIGIN steht
+// (mehrere Adressen mit Komma trennen). Fehlt der Eintrag, ist keine fremde Adresse erlaubt.
+const allowedOrigins = (process.env.CORS_ORIGIN ?? '')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+if (allowedOrigins.length === 0) {
+  console.warn('CORS_ORIGIN ist leer – das Frontend auf einer anderen Adresse wird blockiert');
+}
+app.use(cors({ origin: allowedOrigins }));
 
-// Später kommen hier dazu:
-// - CORS, nur für die Adresse des Frontends
-// - weitere Routen, z. B. app.use('/api/reservations', reservationRoutes)
+app.use(express.json());
 
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok' });
