@@ -7,9 +7,9 @@ export default function ReservationFormPage() {
   const isEdit = id !== undefined;
 
   return (
-    <main>
-      <h1>{isEdit ? "Reservierung bearbeiten" : "Neue Reservierung"}</h1>
-      <p>Formular folgt.</p>
+    <main className="p-6">
+      <h1 className="text-2xl font-semibold">{isEdit ? "Reservierung bearbeiten" : "Neue Reservierung"}</h1>
+      <p className="mt-2 text-sm text-muted">Formular folgt.</p>
     </main>
   );
 }

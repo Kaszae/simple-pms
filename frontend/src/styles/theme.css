@@ -1,0 +1,67 @@
+/* =============================================================================
+   Theme: alle Farben und globalen Gestaltungswerte an EINER Stelle.
+   Tailwind macht aus jeder Variable automatisch Klassen, z. B.
+     --color-primary   ->  bg-primary, text-primary, border-primary, ring-primary
+     --color-muted     ->  text-muted
+     --radius-card     ->  rounded-card
+   Im Code daher nur diese Namen benutzen (bg-surface, text-muted, …),
+   nie feste Farben wie bg-teal-700. Dann reicht eine Änderung hier.
+   ============================================================================= */
+
+@theme {
+  /* ---------- Flächen ---------- */
+  --color-background: #f8fafc;      /* Hintergrund der Seite */
+  --color-surface: #ffffff;         /* Karten, Formulare, Tabellen */
+  --color-surface-muted: #f1f5f9;   /* abgesetzte Bereiche, Tabellenkopf, Hover */
+  --color-border: #e2e8f0;          /* Rahmen und Trennlinien */
+
+  /* ---------- Text ---------- */
+  --color-foreground: #0f172a;      /* normaler Text */
+  --color-muted: #64748b;           /* Nebentexte, Hinweise, Platzhalter */
+
+  /* ---------- Hauptfarbe (Marke, wichtigste Buttons, Links) ---------- */
+  --color-primary: #0f766e;
+  --color-primary-hover: #115e59;      /* Maus darüber: etwas dunkler */
+  --color-primary-active: #134e4a;     /* beim Klicken (gedrückt): noch dunkler */
+  --color-primary-foreground: #ffffff; /* Text auf der Hauptfarbe */
+  --color-primary-soft: #ccfbf1;       /* heller Hintergrund, z. B. ausgewählte Zeile */
+
+  /* ---------- Zustände (Meldungen, Badges, Formularfehler) ---------- */
+  --color-success: #15803d;
+  --color-success-soft: #dcfce7;
+  --color-warning: #b45309;
+  --color-warning-soft: #fef3c7;
+  --color-danger: #b91c1c;          /* Fehler, Stornieren, Löschen */
+  --color-danger-hover: #991b1b;
+  --color-danger-active: #7f1d1d;
+  --color-danger-foreground: #ffffff;
+  --color-danger-soft: #fee2e2;
+  --color-info: #1d4ed8;
+  --color-info-soft: #dbeafe;
+
+  /* ---------- Bedienung ---------- */
+  --color-focus: #14b8a6;           /* Fokus-Rahmen bei Tastaturbedienung */
+  --color-disabled: #cbd5e1;        /* deaktivierte Elemente */
+
+  /* ---------- Belegungsübersicht (Kalender) ---------- */
+  --color-booked: #0f766e;          /* belegte Nacht */
+  --color-booked-foreground: #ffffff;
+  --color-free: #ffffff;            /* freie Nacht */
+  --color-today: #fef9c3;           /* Spalte "heute" */
+  --color-weekend: #f1f5f9;         /* Samstag/Sonntag */
+
+  /* ---------- Hotels (zum Unterscheiden, z. B. als kleiner Farbpunkt) ---------- */
+  --color-hotel-hpj: #0f766e;
+  --color-hotel-hj2: #7c3aed;
+  --color-hotel-hjad: #c2410c;
+
+  /* ---------- Schrift ---------- */
+  --font-sans: system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  /* ---------- Rundungen und Schatten ---------- */
+  /* Zwei Stufen, weil Bedienelemente in Karten liegen: außen etwas runder als innen wirkt stimmig.
+     Für EINE Rundung überall einfach beiden denselben Wert geben. */
+  --radius-control: 0.5rem;         /* Buttons, Eingabefelder -> rounded-control */
+  --radius-card: 0.75rem;           /* Karten, Dialoge -> rounded-card */
+  --shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.06);
+}

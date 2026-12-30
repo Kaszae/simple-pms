@@ -1,4 +1,17 @@
-body {
-  margin: 0;
-  font-family: system-ui, sans-serif;
+/* Tailwind CSS: stellt alle Utility-Klassen bereit (z. B. "p-4", "text-xl") */
+@import "tailwindcss";
+
+/* Unsere Farben und globalen Werte (bg-primary, text-muted, rounded-card, …) */
+@import "./styles/theme.css";
+
+/* Grundeinstellungen für die ganze App */
+@layer base {
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+
+  /* Sichtbarer Fokus für Tastaturbedienung, überall gleich */
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-focus;
+  }
 }
