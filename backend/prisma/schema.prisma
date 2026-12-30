@@ -65,30 +65,48 @@ model Guest {
   email     String? // optional, aber E-Mail ODER Telefon muss da sein (Prüfung im guest.service)
   phone     String? // optional
 
-  reservations Reservation[] // alle Reservierungen dieses Gastes
+  bookings Booking[] // Buchungen, bei denen diese Person der Bucher ist
+
+  // Hinweis: Das Modell heißt in dieser Version noch "Guest" (= Person mit Kontaktdaten).
+  // Welche Rolle die Person hat, ergibt sich aus der Beziehung (Booking.bookerId = Bucher).
+  // Später geplant: Umbenennung zu "Booker".
 
   @@map("guests")
 }
 
+// ---------- Buchungen ----------
+// Eine Buchung ist die Klammer um eine oder mehrere Reservierungen (eine pro Zimmer).
+
+model Booking {
+  id           String        @id @default(uuid())
+  bookerId     String        // der Bucher: Person, mit der man spricht und deren Daten man aufnimmt
+  booker       Guest         @relation(fields: [bookerId], references: [id])
+  notes        String?       // Bemerkungen, z. B. "laktoseintolerant"
+  reservations Reservation[] // mindestens eine (Prüfung im Service)
+
+  @@index([bookerId])
+  @@map("bookings")
+}
+
 // ---------- Reservierungen ----------
+// Eine Reservierung = ein Zimmer in einem Zeitraum. Keine Namen, nur die Anzahl der Personen.
 
 model Reservation {
   id            String   @id @default(uuid())
-  guestId       String
-  guest         Guest    @relation(fields: [guestId], references: [id])
+  bookingId     String
+  booking       Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade) // Buchung weg -> ihre Reservierungen auch
   roomId        String
   room          Room     @relation(fields: [roomId], references: [id])
   arrivalDate   DateTime @db.Date // nur Datum, ohne Uhrzeit
   departureDate DateTime @db.Date // Abreisetag zählt nicht mehr als belegt
-  guestCount    Int      // Anzahl Personen
-  notes         String?  // Bemerkungen, z. B. "laktoseintolerant"
+  guestCount    Int      // Anzahl Personen in diesem Zimmer
 
   // Keine Doppelbuchung, Abreise nach Anreise und mindestens 1 Person
   // werden direkt in PostgreSQL abgesichert (SQL in der Migration add_reservations),
   // weil Prisma das nicht ausdrücken kann.
 
   @@index([roomId])
-  @@index([guestId])
+  @@index([bookingId])
   @@map("reservations")
 }
 
@@ -103,6 +121,7 @@ enum AuditAction {
 }
 
 enum AuditEntity {
+  BOOKING
   RESERVATION
   GUEST
 }
@@ -114,7 +133,7 @@ model AuditLog {
   user       User         @relation(fields: [userId], references: [id])
   action     AuditAction
   entityType AuditEntity? // bei LOGIN leer
-  entityId   String?      // ID der Reservierung bzw. des Gastes; bewusst kein Verweis,
+  entityId   String?      // ID der Buchung, Reservierung bzw. des Gastes; bewusst kein Verweis,
                           // weil gelöschte Reservierungen hier nachlesbar bleiben sollen
   before     Json?        // Stand vor der Änderung (bei DELETE die komplette Reservierung)
   after      Json?        // Stand nach der Änderung

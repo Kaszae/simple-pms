@@ -7,26 +7,33 @@ import {
 } from "./reservation.service";
 
 // Controller: holt die Daten aus der Anfrage, ruft den Service auf und schickt die Antwort.
+// Neue Reservierungen entstehen über Buchungen (siehe bookings).
 
 // Fehler aus dem Service in den passenden HTTP-Status übersetzen.
-function handleError(error: unknown, res: Response) {
+export function handleReservationError(error: unknown, res: Response): boolean {
     if (error instanceof ReservationValidationError) {
         res.status(400).json({ message: error.message });
-        return;
+        return true;
     }
     if (error instanceof ReservationNotFoundError) {
         res.status(404).json({ message: error.message });
-        return;
+        return true;
     }
     if (error instanceof ReservationConflictError) {
         res.status(409).json({ message: error.message }); // 409 = Konflikt
-        return;
+        return true;
     }
-    throw error; // alles andere: Express 5 macht daraus Status 500
+    return false;
 }
 
-// Liest die erlaubten Felder aus dem Body. Falscher Typ -> Fehlermeldung, fehlendes Feld -> undefined.
-function pickReservationFields(body: unknown) {
+function handleError(error: unknown, res: Response) {
+    if (!handleReservationError(error, res)) {
+        throw error; // alles andere: Express 5 macht daraus Status 500
+    }
+}
+
+// Liest die Felder eines Zimmers aus einem Objekt. Falscher Typ -> Fehlermeldung, fehlendes Feld -> undefined.
+export function pickReservationFields(body: unknown) {
     const b = (body ?? {}) as Record<string, unknown>;
     const errors: string[] = [];
     const text = (key: string) => {
@@ -36,34 +43,23 @@ function pickReservationFields(body: unknown) {
     };
 
     const fields = {
-        guestId: text("guestId"),
         roomId: text("roomId"),
         arrivalDate: text("arrivalDate"),
         departureDate: text("departureDate"),
         guestCount: undefined as number | undefined,
-        notes: undefined as string | null | undefined,
     };
     if (b.guestCount !== undefined) {
         if (typeof b.guestCount === "number") fields.guestCount = b.guestCount;
         else errors.push("guestCount muss eine Zahl sein");
     }
-    if (b.notes !== undefined) {
-        if (b.notes === null || typeof b.notes === "string") fields.notes = b.notes;
-        else errors.push("notes muss Text sein");
-    }
     return { fields, errors };
 }
 
-// GET /api/reservations?from=2027-01-01&to=2027-02-01   oder   ?guestId=...
+// GET /api/reservations?from=2027-06-01&to=2027-07-01
 export async function listReservations(req: Request, res: Response) {
     const query = (key: string) => (typeof req.query[key] === "string" ? (req.query[key] as string) : undefined);
     try {
-        const reservations = await reservationService.listReservations({
-            from: query("from"),
-            to: query("to"),
-            guestId: query("guestId"),
-        });
-        res.json(reservations);
+        res.json(await reservationService.listReservations({ from: query("from"), to: query("to") }));
     } catch (error) {
         handleError(error, res);
     }
@@ -73,27 +69,6 @@ export async function listReservations(req: Request, res: Response) {
 export async function getReservation(req: Request<{ id: string }>, res: Response) {
     try {
         res.json(await reservationService.getReservation(req.params.id));
-    } catch (error) {
-        handleError(error, res);
-    }
-}
-
-// POST /api/reservations
-export async function createReservation(req: Request, res: Response) {
-    const { fields, errors } = pickReservationFields(req.body);
-    const { guestId, roomId, arrivalDate, departureDate, guestCount, notes } = fields;
-    if (errors.length > 0 || !guestId || !roomId || !arrivalDate || !departureDate || guestCount === undefined) {
-        res.status(400).json({
-            message: errors[0] ?? "guestId, roomId, arrivalDate, departureDate und guestCount sind Pflicht",
-        });
-        return;
-    }
-
-    try {
-        const reservation = await reservationService.createReservation({
-            guestId, roomId, arrivalDate, departureDate, guestCount, notes,
-        }, req.user!.userId);
-        res.status(201).json(reservation); // 201 = angelegt
     } catch (error) {
         handleError(error, res);
     }
@@ -116,7 +91,7 @@ export async function updateReservation(req: Request<{ id: string }>, res: Respo
     }
 }
 
-// DELETE /api/reservations/:id  (stornieren)
+// DELETE /api/reservations/:id  (ein Zimmer stornieren; letztes Zimmer -> Buchung weg)
 export async function deleteReservation(req: Request<{ id: string }>, res: Response) {
     try {
         await reservationService.deleteReservation(req.params.id, req.user!.userId);

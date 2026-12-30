@@ -3,6 +3,7 @@ import cors from 'cors';
 import { connectDb } from './shared/db';
 import { authRoutes } from './modules/auth/auth.routes';
 import { guestRoutes } from './modules/guests/guest.routes';
+import { bookingRoutes } from './modules/bookings/booking.routes';
 import { reservationRoutes } from './modules/reservations/reservation.routes';
 import { roomRoutes } from './modules/rooms/room.routes';
 import { requireAuth } from './shared/auth.middleware';
@@ -32,6 +33,7 @@ app.use('/api/auth', authRoutes);
 
 // Ab hier nur mit gültigem Token (requireAuth läuft vor allen Routen des Moduls)
 app.use('/api/guests', requireAuth, guestRoutes);
+app.use('/api/bookings', requireAuth, bookingRoutes);
 app.use('/api/reservations', requireAuth, reservationRoutes);
 app.use('/api/rooms', requireAuth, roomRoutes);
 
