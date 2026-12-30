@@ -100,6 +100,7 @@ model Reservation {
   arrivalDate   DateTime @db.Date // nur Datum, ohne Uhrzeit
   departureDate DateTime @db.Date // Abreisetag zählt nicht mehr als belegt
   guestCount    Int      // Anzahl Personen in diesem Zimmer
+  checkedIn     Boolean  @default(false) // Check-in-Haken: Gast ist angekommen (pro Zimmer)
 
   // Keine Doppelbuchung, Abreise nach Anreise und mindestens 1 Person
   // werden direkt in PostgreSQL abgesichert (SQL in der Migration add_reservations),

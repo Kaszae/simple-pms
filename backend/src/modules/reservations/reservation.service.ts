@@ -16,6 +16,11 @@ export interface ReservationInput {
     guestCount: number;    // Personen in diesem Zimmer
 }
 
+// Was beim Ändern eines Zimmers geschickt werden darf: die Felder oben plus der Check-in-Haken
+export interface ReservationChanges extends Partial<ReservationInput> {
+    checkedIn?: boolean;
+}
+
 export interface ReservationFilter {
     from?: string; // Zeitraum für die Belegungsübersicht, "JJJJ-MM-TT"
     to?: string;
@@ -148,17 +153,19 @@ export async function getReservation(id: string) {
     return toResponse(await findOrThrow(id));
 }
 
-// PATCH: ein Zimmer ändern (Zimmer, Zeitraum, Personen). Nur die geschickten Felder ändern sich,
-// geprüft wird das Ergebnis, also die bisherige Reservierung zusammen mit den Änderungen.
-export async function updateReservation(id: string, changes: Partial<ReservationInput>, userId: string) {
+// PATCH: ein Zimmer ändern (Zimmer, Zeitraum, Personen, Check-in-Haken). Nur die geschickten Felder
+// ändern sich, geprüft wird das Ergebnis, also die bisherige Reservierung zusammen mit den Änderungen.
+export async function updateReservation(id: string, changes: ReservationChanges, userId: string) {
     const existing = await findOrThrow(id);
 
-    const data = await checkReservation({
+    const checked = await checkReservation({
         roomId: changes.roomId ?? existing.roomId,
         arrivalDate: changes.arrivalDate !== undefined ? parseDate(changes.arrivalDate, "Anreise") : existing.arrivalDate,
         departureDate: changes.departureDate !== undefined ? parseDate(changes.departureDate, "Abreise") : existing.departureDate,
         guestCount: changes.guestCount ?? existing.guestCount,
     });
+    // Check-in ist nur ein Haken: keine weitere Prüfung nötig
+    const data = { ...checked, checkedIn: changes.checkedIn ?? existing.checkedIn };
 
     try {
         return await prisma.$transaction(async (tx) => {

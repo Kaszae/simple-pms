@@ -47,10 +47,15 @@ export function pickReservationFields(body: unknown) {
         arrivalDate: text("arrivalDate"),
         departureDate: text("departureDate"),
         guestCount: undefined as number | undefined,
+        checkedIn: undefined as boolean | undefined, // nur beim Ändern (PATCH) relevant
     };
     if (b.guestCount !== undefined) {
         if (typeof b.guestCount === "number") fields.guestCount = b.guestCount;
         else errors.push("guestCount muss eine Zahl sein");
+    }
+    if (b.checkedIn !== undefined) {
+        if (typeof b.checkedIn === "boolean") fields.checkedIn = b.checkedIn;
+        else errors.push("checkedIn muss true oder false sein");
     }
     return { fields, errors };
 }
@@ -74,7 +79,7 @@ export async function getReservation(req: Request<{ id: string }>, res: Response
     }
 }
 
-// PATCH /api/reservations/:id
+// PATCH /api/reservations/:id   z. B. { "checkedIn": true } zum Abhaken
 export async function updateReservation(req: Request<{ id: string }>, res: Response) {
     const { fields, errors } = pickReservationFields(req.body);
     if (errors.length > 0) {
