@@ -16,11 +16,6 @@ export interface ReservationInput {
     guestCount: number;    // Personen in diesem Zimmer
 }
 
-// Was beim Ändern eines Zimmers geschickt werden darf: die Felder oben plus der Check-in-Haken
-export interface ReservationChanges extends Partial<ReservationInput> {
-    checkedIn?: boolean;
-}
-
 export interface ReservationFilter {
     from?: string; // Zeitraum für die Belegungsübersicht, "JJJJ-MM-TT"
     to?: string;
@@ -38,6 +33,7 @@ export const reservationInclude = {
         select: {
             id: true,
             notes: true,
+            checkedIn: true,
             booker: { select: { id: true, firstName: true, lastName: true, email: true, phone: true } },
         },
     },
@@ -153,19 +149,29 @@ export async function getReservation(id: string) {
     return toResponse(await findOrThrow(id));
 }
 
-// PATCH: ein Zimmer ändern (Zimmer, Zeitraum, Personen, Check-in-Haken). Nur die geschickten Felder
-// ändern sich, geprüft wird das Ergebnis, also die bisherige Reservierung zusammen mit den Änderungen.
-export async function updateReservation(id: string, changes: ReservationChanges, userId: string) {
+// PATCH: ein Zimmer ändern (Zimmer, Zeitraum, Personen). Nur die geschickten Felder ändern sich,
+// geprüft wird das Ergebnis, also die bisherige Reservierung zusammen mit den Änderungen.
+// Der Check-in-Haken gehört zur Buchung (PATCH /bookings/:id).
+export async function updateReservation(id: string, changes: Partial<ReservationInput>, userId: string) {
     const existing = await findOrThrow(id);
 
-    const checked = await checkReservation({
+    const data = await checkReservation({
         roomId: changes.roomId ?? existing.roomId,
         arrivalDate: changes.arrivalDate !== undefined ? parseDate(changes.arrivalDate, "Anreise") : existing.arrivalDate,
         departureDate: changes.departureDate !== undefined ? parseDate(changes.departureDate, "Abreise") : existing.departureDate,
         guestCount: changes.guestCount ?? existing.guestCount,
     });
-    // Check-in ist nur ein Haken: keine weitere Prüfung nötig
-    const data = { ...checked, checkedIn: changes.checkedIn ?? existing.checkedIn };
+
+    // Regel: Alle Zimmer einer Buchung reisen am selben Tag an.
+    // Hat die Buchung weitere Zimmer, darf sich die Anreise eines einzelnen Zimmers nicht ändern.
+    if (data.arrivalDate.getTime() !== existing.arrivalDate.getTime()) {
+        const otherRooms = await prisma.reservation.count({ where: { bookingId: existing.bookingId, id: { not: id } } });
+        if (otherRooms > 0) {
+            throw new ReservationValidationError(
+                "Alle Zimmer einer Buchung reisen am selben Tag an – die Anreise bitte für die ganze Buchung ändern (PATCH /bookings/:id)",
+            );
+        }
+    }
 
     try {
         return await prisma.$transaction(async (tx) => {

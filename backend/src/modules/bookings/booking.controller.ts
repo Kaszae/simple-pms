@@ -88,11 +88,15 @@ export async function addReservation(req: Request<{ id: string }>, res: Response
     }
 }
 
-// GET /api/bookings?bookerId=...
+// GET /api/bookings?bookerId=...   oder   ?arrivalDate=2027-06-01&hotel=HPJ  ("Anreisen heute")
 export async function listBookings(req: Request, res: Response) {
-    const bookerId = typeof req.query.bookerId === "string" ? req.query.bookerId : undefined;
+    const query = (key: string) => (typeof req.query[key] === "string" ? (req.query[key] as string) : undefined);
     try {
-        res.json(await bookingService.listBookings({ bookerId }));
+        res.json(await bookingService.listBookings({
+            bookerId: query("bookerId"),
+            arrivalDate: query("arrivalDate"),
+            hotel: query("hotel"),
+        }));
     } catch (error) {
         handleError(error, res);
     }
@@ -107,11 +111,20 @@ export async function getBooking(req: Request<{ id: string }>, res: Response) {
     }
 }
 
-// PATCH /api/bookings/:id  { "bookerId"?: "...", "notes"?: "..." }
+// PATCH /api/bookings/:id
+// { "bookerId"?: "...", "notes"?: "...", "checkedIn"?: true, "arrivalDate"?: "2027-06-02" }
 export async function updateBooking(req: Request<{ id: string }>, res: Response) {
     const body = (req.body ?? {}) as Record<string, unknown>;
     if (body.bookerId !== undefined && typeof body.bookerId !== "string") {
         res.status(400).json({ message: "bookerId muss Text sein" });
+        return;
+    }
+    if (body.checkedIn !== undefined && typeof body.checkedIn !== "boolean") {
+        res.status(400).json({ message: "checkedIn muss true oder false sein" });
+        return;
+    }
+    if (body.arrivalDate !== undefined && typeof body.arrivalDate !== "string") {
+        res.status(400).json({ message: "arrivalDate muss Text sein (JJJJ-MM-TT)" });
         return;
     }
     const notes = readNotes(body.notes);
@@ -122,7 +135,12 @@ export async function updateBooking(req: Request<{ id: string }>, res: Response)
     try {
         res.json(await bookingService.updateBooking(
             req.params.id,
-            { bookerId: body.bookerId as string | undefined, notes: notes.notes },
+            {
+                bookerId: body.bookerId as string | undefined,
+                notes: notes.notes,
+                checkedIn: body.checkedIn as boolean | undefined,
+                arrivalDate: body.arrivalDate as string | undefined,
+            },
             req.user!.userId,
         ));
     } catch (error) {

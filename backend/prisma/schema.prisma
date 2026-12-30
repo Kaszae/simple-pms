@@ -82,7 +82,13 @@ model Booking {
   bookerId     String        // der Bucher: Person, mit der man spricht und deren Daten man aufnimmt
   booker       Guest         @relation(fields: [bookerId], references: [id])
   notes        String?       // Bemerkungen, z. B. "laktoseintolerant"
+  checkedIn    Boolean       @default(false) // Check-in-Haken: die Buchung ist angekommen
   reservations Reservation[] // mindestens eine (Prüfung im Service)
+
+  // Alle Zimmer einer Buchung reisen am selben Tag an (Prüfung im Service).
+  // Das Anreisedatum steht trotzdem an jeder Reservierung, weil der Schutz gegen
+  // Doppelbuchungen (Exclusion Constraint) Anreise und Abreise in derselben Zeile braucht.
+  // Die API liefert es zusätzlich abgeleitet als booking.arrivalDate.
 
   @@index([bookerId])
   @@map("bookings")
@@ -100,7 +106,6 @@ model Reservation {
   arrivalDate   DateTime @db.Date // nur Datum, ohne Uhrzeit
   departureDate DateTime @db.Date // Abreisetag zählt nicht mehr als belegt
   guestCount    Int      // Anzahl Personen in diesem Zimmer
-  checkedIn     Boolean  @default(false) // Check-in-Haken: Gast ist angekommen (pro Zimmer)
 
   // Keine Doppelbuchung, Abreise nach Anreise und mindestens 1 Person
   // werden direkt in PostgreSQL abgesichert (SQL in der Migration add_reservations),

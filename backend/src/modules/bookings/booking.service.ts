@@ -5,18 +5,35 @@ import {
     type CheckedReservation,
     type ReservationInput,
     formatDate,
+    checkReservation,
     isOverlapError,
+    parseDate,
     prepareReservation,
     ReservationConflictError,
 } from "../reservations/reservation.service";
+import { Hotel } from "../../generated/prisma/client";
 
 // Geschäftslogik für Buchungen. Eine Buchung ist die Klammer um eine oder mehrere
-// Reservierungen (eine pro Zimmer). Sie hat einen Bucher (Guest) und Bemerkungen.
+// Reservierungen (eine pro Zimmer). Sie hat einen Bucher (Guest), Bemerkungen und den Check-in-Haken.
+// Regel: Alle Zimmer einer Buchung reisen am selben Tag an (die Abreise darf verschieden sein).
 
 export interface BookingInput {
     bookerId: string;
     notes?: string | null;
     rooms: ReservationInput[]; // mindestens ein Zimmer
+}
+
+export interface BookingChanges {
+    bookerId?: string;
+    notes?: string | null;
+    checkedIn?: boolean;
+    arrivalDate?: string; // verschiebt die Anreise aller Zimmer der Buchung
+}
+
+export interface BookingFilter {
+    bookerId?: string;
+    arrivalDate?: string; // z. B. "Anreisen heute"
+    hotel?: string;       // nur Buchungen mit mindestens einem Zimmer in diesem Hotel
 }
 
 export class BookingValidationError extends Error {} // -> 400
@@ -35,10 +52,13 @@ const bookingInclude = {
 
 type BookingWithDetails = Prisma.BookingGetPayload<{ include: typeof bookingInclude }>;
 
-// Datumswerte der Reservierungen als "JJJJ-MM-TT" ausgeben
+// Datumswerte als "JJJJ-MM-TT" ausgeben. Die Anreise der Buchung wird aus den Zimmern abgeleitet
+// (alle Zimmer reisen am selben Tag an) und nicht doppelt gespeichert.
 function toResponse(booking: BookingWithDetails) {
+    const first = booking.reservations[0];
     return {
         ...booking,
+        arrivalDate: first ? formatDate(first.arrivalDate) : null,
         reservations: booking.reservations.map((r) => ({
             ...r,
             arrivalDate: formatDate(r.arrivalDate),
@@ -74,12 +94,28 @@ function checkNoOverlapWithinBooking(rooms: CheckedReservation[]) {
     }
 }
 
+// Regel: Alle Zimmer einer Buchung reisen am selben Tag an.
+function checkSameArrival(rooms: CheckedReservation[]) {
+    const first = rooms[0]?.arrivalDate.getTime();
+    if (rooms.some((r) => r.arrivalDate.getTime() !== first)) {
+        throw new BookingValidationError("Alle Zimmer einer Buchung müssen am selben Tag anreisen");
+    }
+}
+
 // Lehnt PostgreSQL wegen Doppelbuchung ab, herausfinden, welche Zimmer belegt sind (für eine klare Meldung).
-async function conflictMessage(rooms: CheckedReservation[]) {
+// Beim Verschieben einer bestehenden Reservierung (id gesetzt) zählt sie selbst nicht als Konflikt.
+type RoomToSave = CheckedReservation & { id?: string };
+
+async function conflictMessage(rooms: RoomToSave[]) {
     const taken: string[] = [];
     for (const r of rooms) {
         const clash = await prisma.reservation.findFirst({
-            where: { roomId: r.roomId, arrivalDate: { lt: r.departureDate }, departureDate: { gt: r.arrivalDate } },
+            where: {
+                roomId: r.roomId,
+                arrivalDate: { lt: r.departureDate },
+                departureDate: { gt: r.arrivalDate },
+                ...(r.id ? { id: { not: r.id } } : {}),
+            },
             include: { room: true },
         });
         if (clash) taken.push(`${clash.room.hotel} ${clash.room.roomNumber}`);
@@ -89,7 +125,7 @@ async function conflictMessage(rooms: CheckedReservation[]) {
         : "Zimmer ist in dem Zeitraum schon belegt";
 }
 
-async function saveOrConflict<T>(rooms: CheckedReservation[], save: () => Promise<T>): Promise<T> {
+async function saveOrConflict<T>(rooms: RoomToSave[], save: () => Promise<T>): Promise<T> {
     try {
         return await save();
     } catch (error) {
@@ -117,6 +153,7 @@ export async function createBooking(input: BookingInput, userId: string) {
     for (const room of input.rooms) {
         rooms.push(await prepareReservation(room));
     }
+    checkSameArrival(rooms);
     checkNoOverlapWithinBooking(rooms);
 
     return saveOrConflict(rooms, () =>
@@ -138,8 +175,16 @@ export async function createBooking(input: BookingInput, userId: string) {
 
 // Ein weiteres Zimmer zu einer bestehenden Buchung hinzufügen
 export async function addReservation(bookingId: string, input: ReservationInput, userId: string) {
-    await findOrThrow(bookingId);
+    const booking = await findOrThrow(bookingId);
     const room = await prepareReservation(input);
+
+    // Das neue Zimmer muss am selben Tag anreisen wie die übrigen Zimmer der Buchung
+    const existingArrival = booking.reservations[0]?.arrivalDate;
+    if (existingArrival && existingArrival.getTime() !== room.arrivalDate.getTime()) {
+        throw new BookingValidationError(
+            `Alle Zimmer einer Buchung müssen am selben Tag anreisen (hier: ${formatDate(existingArrival)})`,
+        );
+    }
 
     return saveOrConflict([room], () =>
         prisma.$transaction(async (tx) => {
@@ -158,38 +203,72 @@ export async function getBooking(id: string) {
     return toResponse(await findOrThrow(id));
 }
 
-// Alle Buchungen eines Buchers (z. B. nach Auswahl im Autocomplete)
-export async function listBookings(filter: { bookerId?: string }) {
-    if (!filter.bookerId) {
-        throw new BookingValidationError("Bitte bookerId angeben");
+// Buchungen eines Buchers (Autocomplete) und/oder mit einem bestimmten Anreisetag ("Anreisen heute"),
+// optional nur für ein Hotel.
+export async function listBookings(filter: BookingFilter) {
+    if (!filter.bookerId && !filter.arrivalDate) {
+        throw new BookingValidationError("Bitte bookerId oder arrivalDate angeben");
     }
-    const bookings = await prisma.booking.findMany({ where: { bookerId: filter.bookerId }, include: bookingInclude });
+    let hotel: Hotel | undefined;
+    if (filter.hotel !== undefined) {
+        if (!(Object.values(Hotel) as string[]).includes(filter.hotel)) {
+            throw new BookingValidationError(`hotel muss einer dieser Werte sein: ${Object.values(Hotel).join(", ")}`);
+        }
+        hotel = filter.hotel as Hotel;
+    }
+
+    const conditions: Prisma.BookingWhereInput[] = [];
+    if (filter.bookerId) conditions.push({ bookerId: filter.bookerId });
+    if (filter.arrivalDate) {
+        conditions.push({ reservations: { some: { arrivalDate: parseDate(filter.arrivalDate, "arrivalDate") } } });
+    }
+    if (hotel) conditions.push({ reservations: { some: { room: { hotel } } } });
+
+    const bookings = await prisma.booking.findMany({ where: { AND: conditions }, include: bookingInclude });
     // nach der frühesten Anreise sortieren
     return bookings
         .map(toResponse)
-        .sort((a, b) => (a.reservations[0]?.arrivalDate ?? "").localeCompare(b.reservations[0]?.arrivalDate ?? ""));
+        .sort((a, b) => (a.arrivalDate ?? "").localeCompare(b.arrivalDate ?? ""));
 }
 
-// Bucher oder Bemerkungen ändern
-export async function updateBooking(id: string, changes: { bookerId?: string; notes?: string | null }, userId: string) {
+// Bucher, Bemerkungen, Check-in-Haken oder Anreise der ganzen Buchung ändern
+export async function updateBooking(id: string, changes: BookingChanges, userId: string) {
     const existing = await findOrThrow(id);
     if (changes.bookerId !== undefined) {
         await checkBooker(changes.bookerId);
     }
 
-    return prisma.$transaction(async (tx) => {
-        const updated = await tx.booking.update({
-            where: { id },
-            data: {
-                bookerId: changes.bookerId ?? existing.bookerId,
-                notes: changes.notes !== undefined ? changes.notes?.trim() || null : existing.notes,
-            },
-            include: bookingInclude,
-        });
-        const after = toResponse(updated);
-        await logAction({ userId, action: "UPDATE", entityType: "BOOKING", entityId: id, before: toResponse(existing), after }, tx);
-        return after;
-    });
+    // Neue Anreise für alle Zimmer: jedes Zimmer mit seiner Abreise neu prüfen
+    const movedRooms: Required<RoomToSave>[] = [];
+    if (changes.arrivalDate !== undefined) {
+        const arrivalDate = parseDate(changes.arrivalDate, "Anreise");
+        for (const r of existing.reservations) {
+            const checked = await checkReservation({
+                roomId: r.roomId, arrivalDate, departureDate: r.departureDate, guestCount: r.guestCount,
+            });
+            movedRooms.push({ ...checked, id: r.id });
+        }
+    }
+
+    return saveOrConflict(movedRooms, () =>
+        prisma.$transaction(async (tx) => {
+            for (const r of movedRooms) {
+                await tx.reservation.update({ where: { id: r.id }, data: { arrivalDate: r.arrivalDate } });
+            }
+            const updated = await tx.booking.update({
+                where: { id },
+                data: {
+                    bookerId: changes.bookerId ?? existing.bookerId,
+                    notes: changes.notes !== undefined ? changes.notes?.trim() || null : existing.notes,
+                    checkedIn: changes.checkedIn ?? existing.checkedIn,
+                },
+                include: bookingInclude,
+            });
+            const after = toResponse(updated);
+            await logAction({ userId, action: "UPDATE", entityType: "BOOKING", entityId: id, before: toResponse(existing), after }, tx);
+            return after;
+        }),
+    );
 }
 
 // Ganze Buchung stornieren. Die Reservierungen löscht die Datenbank mit (onDelete: Cascade).
