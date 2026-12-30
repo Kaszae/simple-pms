@@ -1,7 +1,10 @@
-// Einstiegspunkt der App. Hier kommt später das Routing (React Router) mit den drei Seiten rein:
-// Login, Belegungsübersicht und Reservierungsformular.
+import { RouterProvider } from "react-router/dom";
+import { router } from "./router";
+
+// Einstiegspunkt der App: gibt den Router (router.tsx) an React weiter.
+// RouterProvider kommt aus "react-router/dom", der Variante für den Browser.
 function App() {
-  return <h1>Simple PMS</h1>
+  return <RouterProvider router={router} />;
 }
 
-export default App
+export default App;
