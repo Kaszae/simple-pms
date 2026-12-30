@@ -1,4 +1,5 @@
 import { prisma } from "../../shared/db";
+import { logAction } from "../audit-log/audit-log.service";
 
 // Geschäftslogik für Reservierungen.
 // Grundsatz: Der Service prüft vorher und liefert verständliche Fehler,
@@ -156,7 +157,8 @@ export async function getReservation(id: string) {
     return toResponse(reservation);
 }
 
-export async function createReservation(input: ReservationInput) {
+// userId = wer die Änderung macht (für das Audit-Log)
+export async function createReservation(input: ReservationInput, userId: string) {
     const data = {
         guestId: input.guestId,
         roomId: input.roomId,
@@ -167,15 +169,21 @@ export async function createReservation(input: ReservationInput) {
     };
     await validate(data);
 
+    // Speichern und Log-Eintrag in einer Transaktion: beides oder nichts
     const reservation = await saveOrConflict(() =>
-        prisma.reservation.create({ data, include: withGuestAndRoom }),
+        prisma.$transaction(async (tx) => {
+            const created = await tx.reservation.create({ data, include: withGuestAndRoom });
+            const after = toResponse(created);
+            await logAction({ userId, action: "CREATE", entityType: "RESERVATION", entityId: created.id, after }, tx);
+            return after;
+        }),
     );
-    return toResponse(reservation);
+    return reservation;
 }
 
 // PATCH: nur die geschickten Felder ändern. Geprüft wird das Ergebnis,
 // also die bisherige Reservierung zusammen mit den Änderungen.
-export async function updateReservation(id: string, changes: Partial<ReservationInput>) {
+export async function updateReservation(id: string, changes: Partial<ReservationInput>, userId: string) {
     const existing = await findOrThrow(id);
 
     const data = {
@@ -190,13 +198,27 @@ export async function updateReservation(id: string, changes: Partial<Reservation
 
     // Die Datenbank prüft die Überschneidung auch beim Ändern (die eigene Reservierung zählt dabei nicht mit)
     const reservation = await saveOrConflict(() =>
-        prisma.reservation.update({ where: { id }, data, include: withGuestAndRoom }),
+        prisma.$transaction(async (tx) => {
+            const updated = await tx.reservation.update({ where: { id }, data, include: withGuestAndRoom });
+            const after = toResponse(updated);
+            await logAction({
+                userId, action: "UPDATE", entityType: "RESERVATION", entityId: id,
+                before: toResponse(existing), after,
+            }, tx);
+            return after;
+        }),
     );
-    return toResponse(reservation);
+    return reservation;
 }
 
 // Stornieren = löschen (so festgelegt, siehe "Nicht im Scope")
-export async function deleteReservation(id: string) {
-    await findOrThrow(id);
-    await prisma.reservation.delete({ where: { id } });
+// Die komplette Reservierung (mit Gast und Zimmer) wandert als "before" ins Audit-Log,
+// damit sie nach dem Löschen noch nachlesbar ist.
+export async function deleteReservation(id: string, userId: string) {
+    const existing = await getReservation(id); // wirft 404, wenn es sie nicht gibt
+
+    await prisma.$transaction(async (tx) => {
+        await tx.reservation.delete({ where: { id } });
+        await logAction({ userId, action: "DELETE", entityType: "RESERVATION", entityId: id, before: existing }, tx);
+    });
 }

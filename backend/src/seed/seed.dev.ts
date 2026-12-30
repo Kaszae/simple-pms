@@ -27,6 +27,12 @@ async function seedDevGuests() {
 }
 
 async function seedDevReservations() {
+    // Als wer werden die Testreservierungen im Audit-Log eingetragen? Als der Benutzer aus dem echten Seed.
+    const seedUser = await prisma.user.findFirst({ where: { username: process.env.SEED_USERNAME } });
+    if (!seedUser) {
+        throw new Error("Benutzer aus SEED_USERNAME nicht gefunden – erst npm run db:seed ausführen");
+    }
+
     let created = 0;
     let skipped = 0;
 
@@ -62,7 +68,7 @@ async function seedDevReservations() {
                 departureDate: r.departureDate,
                 guestCount: r.guestCount,
                 notes: r.notes ?? null,
-            });
+            }, seedUser.id);
             created++;
         } catch (error) {
             if (error instanceof ReservationConflictError) {

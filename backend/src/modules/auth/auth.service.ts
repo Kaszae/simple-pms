@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs"; // prüfen des Passworts
 import jwt from "jsonwebtoken"; // ausstellen des Tokens
 import { prisma } from "../../shared/db";
+import { logAction } from "../audit-log/audit-log.service";
 
 export async function login(username: string, password: string) {
     const user = await prisma.user.findUnique({ where: { username } });
@@ -18,6 +19,9 @@ export async function login(username: string, password: string) {
         process.env.JWT_SECRET as string,
         { expiresIn: "12h" }
     );
+
+    // Erfolgreiche Anmeldung im Audit-Log festhalten
+    await logAction({ userId: user.id, action: "LOGIN" });
 
     return token;
 }

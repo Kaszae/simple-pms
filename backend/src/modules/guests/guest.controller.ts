@@ -40,7 +40,7 @@ export async function searchGuests(req: Request, res: Response) {
 export async function createGuest(req: Request, res: Response) {
     try {
         const { firstName = "", lastName = "", email, phone } = pickGuestFields(req.body);
-        const guest = await guestService.createGuest({ firstName, lastName, email, phone });
+        const guest = await guestService.createGuest({ firstName, lastName, email, phone }, req.user!.userId);
         res.status(201).json(guest); // 201 = angelegt
     } catch (error) {
         handleError(error, res);
@@ -54,7 +54,7 @@ export async function updateGuest(req: Request<{ id: string }>, res: Response) {
         const changes = Object.fromEntries(
             Object.entries(pickGuestFields(req.body)).filter(([, value]) => value !== undefined),
         );
-        const guest = await guestService.updateGuest(req.params.id, changes);
+        const guest = await guestService.updateGuest(req.params.id, changes, req.user!.userId);
         res.json(guest);
     } catch (error) {
         handleError(error, res);

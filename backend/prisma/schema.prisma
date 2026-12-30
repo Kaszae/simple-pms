@@ -17,6 +17,8 @@ model User {
   username     String @unique
   passwordHash String
 
+  auditLogs AuditLog[] // alles, was dieser Benutzer getan hat
+
   @@map("users")
 }
 
@@ -88,4 +90,36 @@ model Reservation {
   @@index([roomId])
   @@index([guestId])
   @@map("reservations")
+}
+
+// ---------- Audit-Log ----------
+// Hält fest, wer wann was gemacht hat. Einträge werden nur geschrieben, nie geändert oder gelöscht.
+
+enum AuditAction {
+  LOGIN  // Anmeldung
+  CREATE // angelegt
+  UPDATE // geändert
+  DELETE // gelöscht (bei Reservierungen = storniert)
+}
+
+enum AuditEntity {
+  RESERVATION
+  GUEST
+}
+
+model AuditLog {
+  id         String       @id @default(uuid())
+  createdAt  DateTime     @default(now()) // Zeitpunkt, wird automatisch gesetzt
+  userId     String
+  user       User         @relation(fields: [userId], references: [id])
+  action     AuditAction
+  entityType AuditEntity? // bei LOGIN leer
+  entityId   String?      // ID der Reservierung bzw. des Gastes; bewusst kein Verweis,
+                          // weil gelöschte Reservierungen hier nachlesbar bleiben sollen
+  before     Json?        // Stand vor der Änderung (bei DELETE die komplette Reservierung)
+  after      Json?        // Stand nach der Änderung
+
+  @@index([entityType, entityId]) // "alles zu Reservierung X"
+  @@index([createdAt])
+  @@map("audit_logs")
 }

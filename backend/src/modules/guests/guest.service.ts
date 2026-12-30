@@ -1,4 +1,5 @@
 import { prisma } from "../../shared/db";
+import { logAction } from "../audit-log/audit-log.service";
 
 // Geschäftslogik für Gäste: Eingaben prüfen, suchen, anlegen, ändern.
 
@@ -58,19 +59,31 @@ export async function searchGuests(query: string) {
     });
 }
 
-export async function createGuest(input: GuestInput) {
+// userId = wer die Änderung macht (für das Audit-Log)
+export async function createGuest(input: GuestInput, userId: string) {
     const data = validateGuest(input);
-    return prisma.guest.create({ data });
+
+    // Anlegen und Log-Eintrag in einer Transaktion: beides oder nichts
+    return prisma.$transaction(async (tx) => {
+        const guest = await tx.guest.create({ data });
+        await logAction({ userId, action: "CREATE", entityType: "GUEST", entityId: guest.id, after: guest }, tx);
+        return guest;
+    });
 }
 
 // PATCH: nur die geschickten Felder ändern. Geprüft wird das Ergebnis,
 // also der bisherige Gast zusammen mit den Änderungen.
-export async function updateGuest(id: string, changes: Partial<GuestInput>) {
+export async function updateGuest(id: string, changes: Partial<GuestInput>, userId: string) {
     const existing = await prisma.guest.findUnique({ where: { id } });
     if (!existing) {
         throw new GuestNotFoundError("Gast nicht gefunden");
     }
 
     const data = validateGuest({ ...existing, ...changes });
-    return prisma.guest.update({ where: { id }, data });
+
+    return prisma.$transaction(async (tx) => {
+        const guest = await tx.guest.update({ where: { id }, data });
+        await logAction({ userId, action: "UPDATE", entityType: "GUEST", entityId: id, before: existing, after: guest }, tx);
+        return guest;
+    });
 }

@@ -92,7 +92,7 @@ export async function createReservation(req: Request, res: Response) {
     try {
         const reservation = await reservationService.createReservation({
             guestId, roomId, arrivalDate, departureDate, guestCount, notes,
-        });
+        }, req.user!.userId);
         res.status(201).json(reservation); // 201 = angelegt
     } catch (error) {
         handleError(error, res);
@@ -110,7 +110,7 @@ export async function updateReservation(req: Request<{ id: string }>, res: Respo
     const changes = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
 
     try {
-        res.json(await reservationService.updateReservation(req.params.id, changes));
+        res.json(await reservationService.updateReservation(req.params.id, changes, req.user!.userId));
     } catch (error) {
         handleError(error, res);
     }
@@ -119,7 +119,7 @@ export async function updateReservation(req: Request<{ id: string }>, res: Respo
 // DELETE /api/reservations/:id  (stornieren)
 export async function deleteReservation(req: Request<{ id: string }>, res: Response) {
     try {
-        await reservationService.deleteReservation(req.params.id);
+        await reservationService.deleteReservation(req.params.id, req.user!.userId);
         res.status(204).end(); // 204 = erledigt, keine Antwortdaten
     } catch (error) {
         handleError(error, res);
