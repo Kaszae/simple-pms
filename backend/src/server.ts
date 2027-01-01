@@ -7,6 +7,7 @@ import { bookingRoutes } from './modules/bookings/booking.routes';
 import { reservationRoutes } from './modules/reservations/reservation.routes';
 import { roomRoutes } from './modules/rooms/room.routes';
 import { dashboardRoutes } from './modules/dashboard/dashboard.routes';
+import { auditLogRoutes } from './modules/audit-log/audit-log.routes';
 import { requireAuth } from './shared/auth.middleware';
 
 const app = express();
@@ -38,6 +39,7 @@ app.use('/api/bookings', requireAuth, bookingRoutes);
 app.use('/api/reservations', requireAuth, reservationRoutes);
 app.use('/api/rooms', requireAuth, roomRoutes);
 app.use('/api/dashboard', requireAuth, dashboardRoutes);
+app.use('/api/audit-logs', requireAuth, auditLogRoutes);
 
 // Erst die Datenbank verbinden, dann den Server starten
 async function start() {

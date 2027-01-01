@@ -55,11 +55,16 @@ export function pickReservationFields(body: unknown) {
     return { fields, errors };
 }
 
-// GET /api/reservations?from=2027-06-01&to=2027-07-01
+// GET /api/reservations?from=2027-06-01&to=2027-07-01   oder   ?departureDate=2027-06-05  (beides optional mit &hotel=HPJ)
 export async function listReservations(req: Request, res: Response) {
     const query = (key: string) => (typeof req.query[key] === "string" ? (req.query[key] as string) : undefined);
     try {
-        res.json(await reservationService.listReservations({ from: query("from"), to: query("to") }));
+        res.json(await reservationService.listReservations({
+            from: query("from"),
+            to: query("to"),
+            departureDate: query("departureDate"),
+            hotel: query("hotel"),
+        }));
     } catch (error) {
         handleError(error, res);
     }

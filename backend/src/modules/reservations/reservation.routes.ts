@@ -10,7 +10,7 @@ import {
 // Anlegen läuft über Buchungen: POST /api/bookings bzw. POST /api/bookings/:id/reservations
 export const reservationRoutes = Router();
 
-reservationRoutes.get("/", listReservations);         // GET    /api/reservations?from=...&to=...
+reservationRoutes.get("/", listReservations);         // GET    /api/reservations?from=...&to=...  oder  ?departureDate=...
 reservationRoutes.get("/:id", getReservation);        // GET    /api/reservations/:id
 reservationRoutes.patch("/:id", updateReservation);   // PATCH  /api/reservations/:id
 reservationRoutes.delete("/:id", deleteReservation);  // DELETE /api/reservations/:id  (ein Zimmer stornieren)

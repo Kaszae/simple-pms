@@ -1,4 +1,4 @@
-import type { AuditAction, AuditEntity, Prisma } from "../../generated/prisma/client";
+import { AuditAction, type AuditEntity, type Prisma } from "../../generated/prisma/client";
 import { prisma } from "../../shared/db";
 
 // Audit-Log: hält fest, wer wann was gemacht hat.
@@ -34,5 +34,46 @@ export async function logAction(entry: AuditEntry, db: Db = prisma) {
             before: toJson(entry.before),
             after: toJson(entry.after),
         },
+    });
+}
+
+// ---------- Lesen ----------
+
+export interface AuditLogFilter {
+    limit?: string;   // wie viele Einträge, Standard 10, höchstens 50
+    actions?: string; // z. B. "CREATE,UPDATE,DELETE" (ohne Angabe: alle, auch LOGIN)
+}
+
+export class AuditLogValidationError extends Error {} // -> 400
+
+const DEFAULT_LIMIT = 10;
+const MAX_LIMIT = 50;
+
+// GET /api/audit-logs: die neuesten Einträge zuerst, mit Benutzername.
+// before/after kommen unverändert mit, das Frontend macht daraus einen lesbaren Text.
+export async function listAuditLogs(filter: AuditLogFilter) {
+    let limit = DEFAULT_LIMIT;
+    if (filter.limit !== undefined) {
+        limit = Number(filter.limit);
+        if (!Number.isInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
+            throw new AuditLogValidationError(`limit muss eine ganze Zahl von 1 bis ${MAX_LIMIT} sein`);
+        }
+    }
+
+    let actions: AuditAction[] | undefined;
+    if (filter.actions !== undefined) {
+        const allowed = Object.values(AuditAction) as string[];
+        const list = filter.actions.split(",").map((a) => a.trim()).filter(Boolean);
+        if (list.length === 0 || list.some((a) => !allowed.includes(a))) {
+            throw new AuditLogValidationError(`actions darf nur diese Werte enthalten: ${allowed.join(", ")}`);
+        }
+        actions = list as AuditAction[];
+    }
+
+    return prisma.auditLog.findMany({
+        where: actions ? { action: { in: actions } } : {},
+        orderBy: { createdAt: "desc" },
+        take: limit,
+        include: { user: { select: { id: true, username: true } } },
     });
 }

@@ -1,4 +1,4 @@
-import type { Prisma } from "../../generated/prisma/client";
+import { Hotel, type Prisma } from "../../generated/prisma/client";
 import { prisma } from "../../shared/db";
 import { logAction } from "../audit-log/audit-log.service";
 
@@ -17,8 +17,10 @@ export interface ReservationInput {
 }
 
 export interface ReservationFilter {
-    from?: string; // Zeitraum für die Belegungsübersicht, "JJJJ-MM-TT"
+    from?: string;          // Zeitraum für die Belegungsübersicht, "JJJJ-MM-TT"
     to?: string;
+    departureDate?: string; // oder: alle Zimmer, die an diesem Tag frei werden ("Abreisen heute")
+    hotel?: string;         // optional: nur ein Hotel (HPJ, HJ2, HJaD)
 }
 
 // Eigene Fehlertypen, damit der Controller den passenden Status wählen kann.
@@ -50,6 +52,15 @@ export function parseDate(value: string, label: string): Date {
         throw new ReservationValidationError(`${label} ist kein gültiges Datum (JJJJ-MM-TT)`);
     }
     return date;
+}
+
+function parseHotel(value: string | undefined): Hotel | undefined {
+    if (value === undefined) return undefined;
+    const hotels = Object.values(Hotel) as string[];
+    if (!hotels.includes(value)) {
+        throw new ReservationValidationError(`hotel muss einer dieser Werte sein: ${hotels.join(", ")}`);
+    }
+    return value as Hotel;
 }
 
 // Date -> "2027-01-03", damit das Frontend reine Daten ohne Uhrzeit bekommt
@@ -126,8 +137,21 @@ async function findOrThrow(id: string, db: Db = prisma) {
 
 // Reservierungen im Zeitraum (Belegungsübersicht), jeweils mit Zimmer, Buchung und Bucher
 export async function listReservations(filter: ReservationFilter) {
+    const hotel = parseHotel(filter.hotel);
+    const hotelWhere = hotel ? { room: { hotel } } : {};
+
+    // Abreisen eines Tages: welche Zimmer werden frei und müssen geputzt werden
+    if (filter.departureDate !== undefined) {
+        const departureDate = parseDate(filter.departureDate, "departureDate");
+        const reservations = await prisma.reservation.findMany({
+            where: { departureDate, ...hotelWhere },
+            include: reservationInclude,
+        });
+        return reservations.map(toResponse);
+    }
+
     if (!filter.from || !filter.to) {
-        throw new ReservationValidationError("Bitte Zeitraum angeben (from und to)");
+        throw new ReservationValidationError("Bitte Zeitraum (from und to) oder departureDate angeben");
     }
     const from = parseDate(filter.from, "from");
     const to = parseDate(filter.to, "to");
@@ -137,7 +161,7 @@ export async function listReservations(filter: ReservationFilter) {
 
     const reservations = await prisma.reservation.findMany({
         // Alles, was sich mit [from, to) überschneidet
-        where: { arrivalDate: { lt: to }, departureDate: { gt: from } },
+        where: { arrivalDate: { lt: to }, departureDate: { gt: from }, ...hotelWhere },
         include: reservationInclude,
         orderBy: { arrivalDate: "asc" },
     });

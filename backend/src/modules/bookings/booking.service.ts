@@ -188,7 +188,14 @@ export async function addReservation(bookingId: string, input: ReservationInput,
 
     return saveOrConflict([room], () =>
         prisma.$transaction(async (tx) => {
-            const reservation = await tx.reservation.create({ data: { ...room, bookingId } });
+            // Zimmer und Bucher mitladen, damit im Audit-Log lesbar steht, was hinzugekommen ist
+            const reservation = await tx.reservation.create({
+                data: { ...room, bookingId },
+                include: {
+                    room: { select: { id: true, hotel: true, roomNumber: true, roomType: true } },
+                    booking: { select: { booker: { select: { firstName: true, lastName: true } } } },
+                },
+            });
             await logAction({
                 userId, action: "CREATE", entityType: "RESERVATION", entityId: reservation.id,
                 after: { ...reservation, arrivalDate: formatDate(reservation.arrivalDate), departureDate: formatDate(reservation.departureDate) },
