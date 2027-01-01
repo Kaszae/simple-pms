@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router";
 import { getCurrentUser } from "../../features/auth/auth.api";
@@ -26,6 +27,7 @@ function tabClasses({ isActive }: { isActive: boolean }) {
 // Gemeinsamer Rahmen aller geschützten Seiten: Kopfzeile oben, darunter die jeweilige Seite (Outlet).
 export default function AppLayout() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   // Beim Öffnen einmal prüfen, ob der Token noch gilt (GET /auth/me).
   // Ist er ungültig, leitet der axios-Client zum Login um.
@@ -36,6 +38,7 @@ export default function AppLayout() {
 
   function handleLogout() {
     clearToken();
+    queryClient.clear(); // zwischengespeicherte Daten löschen, damit nach dem Abmelden nichts davon übrig bleibt
     navigate("/login", { replace: true });
   }
 
