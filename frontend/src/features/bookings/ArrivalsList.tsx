@@ -77,16 +77,18 @@ export default function ArrivalsList({ date, hotel }: { date: string | undefined
   const persons = allRooms.reduce((sum, r) => sum + r.guestCount, 0);
 
   return (
-    <section aria-label="Anreisen" className="rounded-card border border-border bg-surface shadow-card">
+    <section aria-label="Anreisen" className="rounded-card border border-border bg-surface">
       {/* Kopf: wie viele Buchungen schon eingecheckt sind, z. B. "1 von 3" – wie die Kachel auf der Übersicht */}
       {data && bookings.length > 0 && (
         <div className="flex items-baseline justify-between gap-4 border-b border-border px-4 py-3">
           <p className="text-lg font-semibold tabular-nums">
             {checkedCount} von {bookings.length}
-            <span className="ml-1.5 text-sm font-normal text-muted">Buchungen eingecheckt</span>
+            <span className="ml-1.5 text-sm font-normal text-muted">
+              {bookings.length === 1 ? "Buchung eingecheckt" : "Buchungen eingecheckt"}
+            </span>
           </p>
           <span className="text-sm text-muted">
-            {plural(allRooms.length, "Zimmer", "Zimmer")} · {plural(persons, "Person", "Personen")}
+            {plural(allRooms.length, "Zimmer", "Zimmer")}, {plural(persons, "Person", "Personen")}
           </span>
         </div>
       )}
@@ -109,7 +111,7 @@ export default function ArrivalsList({ date, hotel }: { date: string | undefined
       {data && bookings.length > 0 && (
         <div className={`overflow-x-auto ${isPlaceholderData ? "opacity-60" : ""}`}>
           <table className="w-full text-left text-sm">
-            <thead className="bg-surface-muted text-xs font-medium uppercase tracking-wide text-muted">
+            <thead className="bg-surface-muted text-sm font-medium text-muted">
               <tr>
                 <th scope="col" className="w-12 px-4 py-2">
                   <span className="sr-only">Eingecheckt</span>✓

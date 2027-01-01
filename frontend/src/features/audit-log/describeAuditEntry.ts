@@ -1,8 +1,8 @@
 import { compareRooms, type Hotel } from "../rooms/room.labels";
 import type { AuditLogEntry } from "./audit-log.api";
 
-// Macht aus einem Audit-Log-Eintrag einen lesbaren Text, z. B.
-//   title: "Eingecheckt"   detail: "Wagner, Lukas · HPJ 9, HPJ 11"
+// Macht aus einem Audit-Log-Eintrag lesbare Angaben, z. B.
+//   title: "Eingecheckt"   person: "Wagner, Lukas"   rooms: "HPJ 9, HPJ 11"
 // before/after sind gespeicherte Stände (JSON). Ihr Aufbau hängt davon ab, was geändert wurde,
 // und ältere Einträge haben manche Felder noch nicht – deshalb ist hier alles optional.
 
@@ -61,7 +61,7 @@ function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-export function describeAuditEntry(entry: AuditLogEntry): { title: string; detail: string } {
+export function describeAuditEntry(entry: AuditLogEntry): { title: string; person: string; rooms: string } {
   const before = asSnapshot(entry.before);
   const after = asSnapshot(entry.after);
   const current = entry.action === "DELETE" ? before : after; // bei DELETE gibt es nur "vorher"
@@ -70,7 +70,7 @@ export function describeAuditEntry(entry: AuditLogEntry): { title: string; detai
   const person =
     personName(current.booker) ?? personName(current.booking?.booker) ?? (entry.entityType === "GUEST" ? personName(current) : undefined);
   const rooms = roomNames(current.reservations ? current.reservations.map((r) => r.room) : [current.room]);
-  const detail = [person, rooms].filter(Boolean).join(" · ");
+
 
   let title: string;
   switch (entry.entityType) {
@@ -103,5 +103,5 @@ export function describeAuditEntry(entry: AuditLogEntry): { title: string; detai
       title = entry.action === "LOGIN" ? "Anmeldung" : "Änderung";
   }
 
-  return { title, detail };
+  return { title, person: person ?? "", rooms };
 }

@@ -1,6 +1,6 @@
 import Alert from "../components/Alert";
 import PageHeader from "../components/PageHeader";
-import OutlookTable from "../features/dashboard/OutlookTable";
+import OccupancyOutlook from "../features/dashboard/OccupancyOutlook";
 import SummaryTiles, { SummaryTilesSkeleton } from "../features/dashboard/SummaryTiles";
 import { useDashboard } from "../features/dashboard/useDashboard";
 import HotelFilter from "../features/rooms/HotelFilter";
@@ -9,8 +9,8 @@ import { getErrorMessage } from "../api/errors";
 import { formatLongDate } from "../utils/format";
 
 // Seite: Übersicht (Startseite) – Tagesüberblick:
-// Kennzahlen und Ausblick 7 Tage. Die Kacheln "Eingecheckt" und "Abreisen heute" führen per Klick
-// zu ihren eigenen Seiten.
+// Check-in-Karte (Hauptsache) und Abreisen mit Links zu ihren Listen, übrige Zahlen für heute Nacht,
+// Auslastung der nächsten 7 Tage (Diagramm).
 export default function DashboardPage() {
   const [hotel, setHotel] = useHotelParam(); // undefined = alle Hotels; steht in der Adresse (?hotel=HPJ)
   const { data, isPending, isError, error, isPlaceholderData } = useDashboard(hotel);
@@ -32,11 +32,11 @@ export default function DashboardPage() {
       {data && (
         // Beim Umschalten des Hotels: alte Zahlen leicht ausgegraut, bis die neuen da sind
         <div className={isPlaceholderData ? "opacity-60 transition-opacity" : "transition-opacity"}>
-          <SummaryTiles summary={data.summary} showByHotel={hotel === undefined} linkSearch={hotelSearch(hotel)} />
+          <SummaryTiles summary={data.summary} date={data.date} hotel={hotel} linkSearch={hotelSearch(hotel)} />
         </div>
       )}
 
-      {data && <OutlookTable days={data.outlook} today={data.date} />}
+      {data && <OccupancyOutlook days={data.outlook} today={data.date} />}
     </>
   );
 }

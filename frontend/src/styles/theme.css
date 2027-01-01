@@ -4,64 +4,101 @@
      --color-primary   ->  bg-primary, text-primary, border-primary, ring-primary
      --color-muted     ->  text-muted
      --radius-card     ->  rounded-card
+     --text-xl         ->  text-xl
    Im Code daher nur diese Namen benutzen (bg-surface, text-muted, …),
    nie feste Farben wie bg-teal-700. Dann reicht eine Änderung hier.
+
+   Designplan (Details in der Obsidian-Notiz "Designplan"):
+   - Eine laute Sache pro Seite (auf der Übersicht: die Check-in-Karte in Immergrün),
+     alles andere ruhig: flache Flächen, feine Ränder, keine Schatten.
+   - Farbe trägt immer Bedeutung: Immergrün = Aktion, Messing = heute,
+     Hotelfarbe = welches Haus, Statusfarben = Zustand.
+   - Kontraste geprüft: Text mind. 4,5:1, Grafik mind. 3:1.
    ============================================================================= */
 
 @theme {
   /* ---------- Flächen ---------- */
-  --color-background: #f8fafc;      /* Hintergrund der Seite */
-  --color-surface: #ffffff;         /* Karten, Formulare, Tabellen */
-  --color-surface-muted: #f1f5f9;   /* abgesetzte Bereiche, Tabellenkopf, Hover */
-  --color-border: #e2e8f0;          /* Rahmen und Trennlinien */
+  --color-background: #eef1ee;      /* "Stein": Hintergrund der Seite, kühl und ruhig */
+  --color-surface: #ffffff;         /* "Papier": Karten, Formulare, Tabellen */
+  --color-surface-muted: #f5f7f4;   /* abgesetzte Bereiche, Tabellenkopf, Hover */
+  --color-border: #d9dfda;          /* feine Rahmen und Trennlinien */
 
   /* ---------- Text ---------- */
-  --color-foreground: #0f172a;      /* normaler Text */
-  --color-muted: #64748b;           /* Nebentexte, Hinweise, Platzhalter */
+  --color-foreground: #1e2b2f;      /* "Tinte": normaler Text (14,6:1 auf Weiß) */
+  --color-muted: #56656a;           /* "Graphit": Nebentexte, Hinweise (6,1:1 auf Weiß) */
 
-  /* ---------- Hauptfarbe (Marke, wichtigste Buttons, Links) ---------- */
-  --color-primary: #0f766e;
-  --color-primary-hover: #115e59;      /* Maus darüber: etwas dunkler */
-  --color-primary-active: #134e4a;     /* beim Klicken (gedrückt): noch dunkler */
-  --color-primary-foreground: #ffffff; /* Text auf der Hauptfarbe */
-  --color-primary-soft: #ccfbf1;       /* heller Hintergrund, z. B. ausgewählte Zeile */
+  /* ---------- Hauptfarbe "Immergrün" (Aktionen, aktive Navigation, die eine Hauptsache) ---------- */
+  --color-primary: #1f5c4e;
+  --color-primary-hover: #184b40;          /* Maus darüber: etwas dunkler */
+  --color-primary-active: #123c33;         /* beim Klicken (gedrückt): noch dunkler */
+  --color-primary-foreground: #ffffff;     /* Text auf der Hauptfarbe (7,8:1) */
+  --color-primary-foreground-muted: #cfe6dd; /* Nebentext auf der Hauptfarbe (5,9:1) */
+  --color-primary-soft: #ddebe5;           /* heller Hintergrund, z. B. aktiver Eintrag der Seitenleiste */
 
   /* ---------- Zustände (Meldungen, Badges, Formularfehler) ---------- */
-  --color-success: #15803d;
-  --color-success-soft: #dcfce7;
-  --color-warning: #b45309;
-  --color-warning-soft: #fef3c7;
-  --color-danger: #b91c1c;          /* Fehler, Stornieren, Löschen */
-  --color-danger-hover: #991b1b;
-  --color-danger-active: #7f1d1d;
+  --color-success: #2d6b45;         /* z. B. eingecheckt */
+  --color-success-soft: #e4f1e8;
+  --color-warning: #8a5310;
+  --color-warning-soft: #fbefda;
+  --color-danger: #b3261e;          /* Fehler, Stornieren, Löschen */
+  --color-danger-hover: #971f19;
+  --color-danger-active: #7d1a15;
   --color-danger-foreground: #ffffff;
-  --color-danger-soft: #fee2e2;
-  --color-info: #1d4ed8;
-  --color-info-soft: #dbeafe;
+  --color-danger-soft: #fbe6e3;
+  --color-info: #2c5a94;
+  --color-info-soft: #e3ecf7;
 
   /* ---------- Bedienung ---------- */
-  --color-focus: #14b8a6;           /* Fokus-Rahmen bei Tastaturbedienung */
-  --color-disabled: #cbd5e1;        /* deaktivierte Elemente */
+  --color-focus: #2a9d80;           /* Fokus-Rahmen bei Tastaturbedienung (3,4:1 auf Weiß) */
+  --color-disabled: #c9d1cc;        /* deaktivierte Elemente */
+
+  /* ---------- Heute ("Messing", hell) ---------- */
+  --color-today: #f3e9d2;           /* markiert "heute": Diagramm, später die Spalte im Kalender */
 
   /* ---------- Belegungsübersicht (Kalender) ---------- */
-  --color-booked: #0f766e;          /* belegte Nacht */
+  --color-booked: #1f5c4e;          /* belegte Nacht */
   --color-booked-foreground: #ffffff;
   --color-free: #ffffff;            /* freie Nacht */
-  --color-today: #fef9c3;           /* Spalte "heute" */
-  --color-weekend: #f1f5f9;         /* Samstag/Sonntag */
+  --color-weekend: #f1f3f0;         /* Samstag/Sonntag */
 
-  /* ---------- Hotels (zum Unterscheiden, z. B. als kleiner Farbpunkt) ---------- */
-  --color-hotel-hpj: #0f766e;
-  --color-hotel-hj2: #7c3aed;
-  --color-hotel-hjad: #c2410c;
+  /* ---------- Diagramme ---------- */
+  /* Linie und Fläche (10 % Deckkraft). Kräftiger als primary, weil eine dünne Linie in
+     Immergrün zu dunkel und grau wirkt; geprüft: Kontrast >= 3:1, genug Sättigung. */
+  --color-chart: #1b8a6b;
+
+  /* ---------- Hotels (Identität; immer zusammen mit dem Kürzel, nie Farbe allein) ---------- */
+  /* Geprüft: alle drei auch bei Farbenblindheit unterscheidbar. */
+  --color-hotel-hpj: #3567b0;       /* Blau */
+  --color-hotel-hj2: #9b3f86;       /* Pflaume */
+  --color-hotel-hjad: #d0802a;      /* Bernstein */
 
   /* ---------- Schrift ---------- */
-  --font-sans: system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* Atkinson Hyperlegible Next: auf Lesbarkeit beim schnellen Hinsehen gebaut (Rezeption).
+     Wird selbst ausgeliefert (Paket @fontsource-variable/…, in main.tsx geladen). */
+  --font-sans: "Atkinson Hyperlegible Next Variable", system-ui, "Segoe UI", sans-serif;
+
+  /* Schriftgrößen: klassische Skala 12 / 14 / 16 / 18 / 21 / 24 / 36 / 48 px */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.125rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.625rem;
+  --text-xl: 1.3125rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 2rem;
+  --text-3xl: 2.25rem;
+  --text-3xl--line-height: 2.5rem;
+  --text-4xl: 3rem;
+  --text-4xl--line-height: 1;
 
   /* ---------- Rundungen und Schatten ---------- */
-  /* Zwei Stufen, weil Bedienelemente in Karten liegen: außen etwas runder als innen wirkt stimmig.
-     Für EINE Rundung überall einfach beiden denselben Wert geben. */
+  /* Zwei Stufen, weil Bedienelemente in Karten liegen: außen etwas runder als innen wirkt stimmig. */
   --radius-control: 0.5rem;         /* Buttons, Eingabefelder -> rounded-control */
   --radius-card: 0.75rem;           /* Karten, Dialoge -> rounded-card */
-  --shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.06);
+  /* Schatten nur für schwebende Elemente (Tooltip, später Menüs), nicht für Karten */
+  --shadow-card: 0 4px 16px -4px rgb(30 43 47 / 0.18);
 }

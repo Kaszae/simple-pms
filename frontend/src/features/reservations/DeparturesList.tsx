@@ -2,23 +2,26 @@ import Alert from "../../components/Alert";
 import { getErrorMessage } from "../../api/errors";
 import { useDepartures } from "./useDepartures";
 import { compareRooms, hotelColorClasses, type Hotel } from "../rooms/room.labels";
+import { plural } from "../../utils/format";
 
 // Zimmer, die an einem Tag frei werden und geputzt werden müssen (Seite /departures).
 // Bewusst schlicht: nur Hotel und Zimmer, keine Checkliste (kein Check-out).
 export default function DeparturesList({ date, hotel }: { date: string | undefined; hotel?: Hotel }) {
   const { data, isPending, isError, error, isPlaceholderData } = useDepartures(date, hotel);
   const rooms = [...(data ?? [])].sort((a, b) => compareRooms(a.room, b.room));
+  const persons = rooms.reduce((sum, r) => sum + r.guestCount, 0);
 
   return (
-    <section aria-label="Abreisen" className="rounded-card border border-border bg-surface shadow-card">
+    <section aria-label="Abreisen" className="rounded-card border border-border bg-surface">
       {data && rooms.length > 0 && (
-        <div className="border-b border-border px-4 py-3">
+        <div className="flex items-baseline justify-between gap-4 border-b border-border px-4 py-3">
           <p className="text-lg font-semibold tabular-nums">
             {rooms.length}
             <span className="ml-1.5 text-sm font-normal text-muted">
               {rooms.length === 1 ? "Zimmer wird frei" : "Zimmer werden frei"}
             </span>
           </p>
+          <span className="text-sm text-muted">{plural(persons, "Person reist", "Personen reisen")} ab</span>
         </div>
       )}
 
@@ -40,7 +43,7 @@ export default function DeparturesList({ date, hotel }: { date: string | undefin
       {data && rooms.length > 0 && (
         <div className={`overflow-x-auto ${isPlaceholderData ? "opacity-60" : ""}`}>
           <table className="w-full text-left text-sm">
-            <thead className="bg-surface-muted text-xs font-medium uppercase tracking-wide text-muted">
+            <thead className="bg-surface-muted text-sm font-medium text-muted">
               <tr>
                 <th scope="col" className="w-40 px-4 py-2">Hotel</th>
                 <th scope="col" className="px-4 py-2">Zimmer</th>

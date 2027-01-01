@@ -6,13 +6,13 @@ import { useRecentChanges } from "./useRecentChanges";
 import { formatTimestamp } from "../../utils/format";
 
 // Die letzten Änderungen aus dem Audit-Log (wer hat wann was gemacht), Seite /changes.
+// Als Tabelle, damit Uhrzeit, Änderung, Gast, Zimmer und Benutzer sauber untereinander stehen.
 // Gilt für alle Hotels – ein Eintrag lässt sich nicht sauber einem Hotel zuordnen.
 export default function RecentChangesList({ limit }: { limit: number }) {
   const { data, isPending, isError, error } = useRecentChanges(limit);
 
   return (
-    <section aria-label="Änderungen" className="rounded-card border border-border bg-surface shadow-card">
-
+    <section aria-label="Änderungen" className="rounded-card border border-border bg-surface">
       {isError && (
         <div className="p-4">
           <Alert>{getErrorMessage(error)}</Alert>
@@ -29,31 +29,45 @@ export default function RecentChangesList({ limit }: { limit: number }) {
       {data && data.length === 0 && <p className="px-4 py-6 text-sm text-muted">Noch keine Änderungen.</p>}
 
       {data && data.length > 0 && (
-        <ul className="divide-y divide-border">
-          {data.map((entry) => {
-            const { title, detail } = describeAuditEntry(entry);
-            // Zur Buchung verlinken, solange es sie noch gibt (nicht bei Stornierungen)
-            const bookingId = entry.entityType === "BOOKING" && entry.action !== "DELETE" ? entry.entityId : null;
-            return (
-              <li key={entry.id} className="flex items-baseline gap-4 px-4 py-2.5 text-sm">
-                <time dateTime={entry.createdAt} className="w-24 shrink-0 tabular-nums text-muted">
-                  {formatTimestamp(entry.createdAt)}
-                </time>
-                <div className="min-w-0 flex-1">
-                  {bookingId ? (
-                    <Link to={`/bookings/${bookingId}`} className="font-medium hover:text-primary hover:underline">
-                      {title}
-                    </Link>
-                  ) : (
-                    <span className="font-medium">{title}</span>
-                  )}
-                  {detail && <span className="text-muted"> · {detail}</span>}
-                </div>
-                <span className="shrink-0 text-xs text-muted">{entry.user.username}</span>
-              </li>
-            );
-          })}
-        </ul>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-surface-muted text-sm font-medium text-muted">
+              <tr>
+                <th scope="col" className="w-28 px-4 py-2">Uhrzeit</th>
+                <th scope="col" className="px-4 py-2">Änderung</th>
+                <th scope="col" className="px-4 py-2">Gast</th>
+                <th scope="col" className="px-4 py-2">Zimmer</th>
+                <th scope="col" className="px-4 py-2">Benutzer</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {data.map((entry) => {
+                const { title, person, rooms } = describeAuditEntry(entry);
+                // Zur Buchung verlinken, solange es sie noch gibt (nicht bei Stornierungen)
+                const bookingId = entry.entityType === "BOOKING" && entry.action !== "DELETE" ? entry.entityId : null;
+                return (
+                  <tr key={entry.id}>
+                    <td className="whitespace-nowrap px-4 py-2.5 tabular-nums text-muted">
+                      <time dateTime={entry.createdAt}>{formatTimestamp(entry.createdAt)}</time>
+                    </td>
+                    <td className="px-4 py-2.5 font-medium">
+                      {bookingId ? (
+                        <Link to={`/bookings/${bookingId}`} className="hover:text-primary hover:underline">
+                          {title}
+                        </Link>
+                      ) : (
+                        title
+                      )}
+                    </td>
+                    <td className="px-4 py-2.5">{person || <span className="text-muted">–</span>}</td>
+                    <td className="px-4 py-2.5">{rooms || <span className="text-muted">–</span>}</td>
+                    <td className="px-4 py-2.5 text-muted">{entry.user.username}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );
