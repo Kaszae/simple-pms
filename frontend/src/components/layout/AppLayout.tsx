@@ -6,9 +6,9 @@ import { clearToken } from "../../features/auth/token";
 import Button from "../Button";
 import { buttonClasses } from "../buttonStyles";
 
-// Die Tabs der Anwendung. Reihenfolge = Reihenfolge in der Kopfzeile.
+// Die Bereiche der Anwendung ("Tabs"). Reihenfolge = Reihenfolge in der Seitenleiste.
 // "end" bei der Übersicht: nur aktiv bei genau "/", nicht bei jeder Unterseite.
-const tabs = [
+const navItems = [
   { to: "/", label: "Übersicht", end: true },
   { to: "/occupancy", label: "Belegung" },
   { to: "/bookings", label: "Buchungen" },
@@ -16,22 +16,22 @@ const tabs = [
   { to: "/guests", label: "Gäste" },
 ];
 
-// Aktiver Tab: Hauptfarbe mit Linie darunter, sonst gedämpft
-function tabClasses({ isActive }: { isActive: boolean }) {
-  const base = "flex h-full items-center whitespace-nowrap border-b-2 px-1 text-sm font-medium transition-colors";
+// Aktiver Eintrag: heller Hintergrund in der Hauptfarbe, sonst gedämpft
+function navLinkClasses({ isActive }: { isActive: boolean }) {
+  const base = "flex items-center rounded-control px-3 py-2 text-sm font-medium transition-colors";
   return isActive
-    ? `${base} border-primary text-primary`
-    : `${base} border-transparent text-muted hover:text-foreground`;
+    ? `${base} bg-primary-soft text-primary`
+    : `${base} text-muted hover:bg-surface-muted hover:text-foreground`;
 }
 
-// Gemeinsamer Rahmen aller geschützten Seiten: Kopfzeile oben, darunter die jeweilige Seite (Outlet).
+// Gemeinsamer Rahmen aller geschützten Seiten: Seitenleiste links, rechts daneben die jeweilige Seite (Outlet).
 export default function AppLayout() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
   // Beim Öffnen einmal prüfen, ob der Token noch gilt (GET /auth/me).
   // Ist er ungültig, leitet der axios-Client zum Login um.
-  // Das Layout bleibt beim Tab-Wechsel bestehen, deshalb läuft das nur einmal.
+  // Das Layout bleibt beim Seitenwechsel bestehen, deshalb läuft das nur einmal.
   useEffect(() => {
     getCurrentUser().catch(() => { /* 401 behandelt der axios-Client */ });
   }, []);
@@ -43,38 +43,37 @@ export default function AppLayout() {
   }
 
   return (
-    <div className="min-h-screen">
-      <header className="border-b border-border bg-surface">
-        <div className="mx-auto flex h-14 max-w-7xl items-center gap-4 px-6 lg:gap-8">
-          {/* Name der Anwendung (kein Tab) */}
-          <Link to="/" className="shrink-0 whitespace-nowrap text-base font-semibold text-foreground">
-            Simple PMS
-          </Link>
+    <div className="flex min-h-screen">
+      {/* Seitenleiste: sticky + h-screen, damit sie beim Scrollen der Seite stehen bleibt */}
+      <aside className="sticky top-0 flex h-screen w-56 shrink-0 flex-col gap-6 border-r border-border bg-surface px-3 py-5">
+        {/* Name der Anwendung (kein Navigationspunkt) */}
+        <Link to="/" className="px-3 text-base font-semibold text-foreground">
+          Simple PMS
+        </Link>
 
-          {/* Tabs */}
-          {/* min-w-0 + overflow-x-auto: bei schmalem Fenster lassen sich die Tabs seitlich scrollen */}
-          <nav aria-label="Hauptnavigation" className="flex h-full min-w-0 flex-1 items-center gap-5 overflow-x-auto">
-            {tabs.map((tab) => (
-              <NavLink key={tab.to} to={tab.to} end={tab.end} className={tabClasses}>
-                {tab.label}
-              </NavLink>
-            ))}
-          </nav>
+        <Link to="/bookings/new" className={buttonClasses("primary", "w-full")}>
+          + Neue Buchung
+        </Link>
 
-          {/* Rechts: Aktion und Abmelden (keine Tabs) */}
-          <div className="flex shrink-0 items-center gap-3">
-            <Link to="/bookings/new" className={buttonClasses("primary", "whitespace-nowrap")}>
-              + Neue Buchung
-            </Link>
-            <Button variant="secondary" onClick={handleLogout}>
-              Abmelden
-            </Button>
-          </div>
+        <nav aria-label="Hauptnavigation" className="flex flex-col gap-1">
+          {navItems.map((item) => (
+            <NavLink key={item.to} to={item.to} end={item.end} className={navLinkClasses}>
+              {item.label}
+            </NavLink>
+          ))}
+        </nav>
+
+        {/* mt-auto schiebt Abmelden ganz nach unten */}
+        <Button variant="secondary" onClick={handleLogout} className="mt-auto w-full">
+          Abmelden
+        </Button>
+      </aside>
+
+      {/* min-w-0: der Inhalt darf schmaler werden als breite Tabellen (die scrollen dann selbst) */}
+      <main className="min-w-0 flex-1">
+        <div className="mx-auto max-w-7xl p-6">
+          <Outlet />
         </div>
-      </header>
-
-      <main className="mx-auto max-w-7xl p-6">
-        <Outlet />
       </main>
     </div>
   );
