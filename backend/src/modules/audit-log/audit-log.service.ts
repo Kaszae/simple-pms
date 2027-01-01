@@ -42,6 +42,7 @@ export async function logAction(entry: AuditEntry, db: Db = prisma) {
 export interface AuditLogFilter {
     limit?: string;   // wie viele Einträge, Standard 10, höchstens 50
     actions?: string; // z. B. "CREATE,UPDATE,DELETE" (ohne Angabe: alle, auch LOGIN)
+    cursor?: string;  // ID des letzten schon geladenen Eintrags -> die nächsten (älteren) Einträge
 }
 
 export class AuditLogValidationError extends Error {} // -> 400
@@ -51,6 +52,8 @@ const MAX_LIMIT = 50;
 
 // GET /api/audit-logs: die neuesten Einträge zuerst, mit Benutzername.
 // before/after kommen unverändert mit, das Frontend macht daraus einen lesbaren Text.
+// Blättern ("Ältere laden") über cursor = ID des letzten Eintrags der vorigen Seite. Das ist sicherer
+// als ein Datum, weil mehrere Einträge in derselben Millisekunde entstehen können (Transaktion).
 export async function listAuditLogs(filter: AuditLogFilter) {
     let limit = DEFAULT_LIMIT;
     if (filter.limit !== undefined) {
@@ -70,10 +73,20 @@ export async function listAuditLogs(filter: AuditLogFilter) {
         actions = list as AuditAction[];
     }
 
+    if (filter.cursor !== undefined) {
+        const exists = await prisma.auditLog.findUnique({ where: { id: filter.cursor }, select: { id: true } });
+        if (!exists) {
+            throw new AuditLogValidationError("cursor ist keine bekannte Eintrags-ID");
+        }
+    }
+
     return prisma.auditLog.findMany({
         where: actions ? { action: { in: actions } } : {},
-        orderBy: { createdAt: "desc" },
+        // id als zweites Sortierkriterium: feste Reihenfolge auch bei gleichem Zeitpunkt
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         take: limit,
+        // Prisma-Cursor: ab dem Eintrag mit dieser ID weitermachen, ihn selbst überspringen
+        ...(filter.cursor ? { cursor: { id: filter.cursor }, skip: 1 } : {}),
         include: { user: { select: { id: true, username: true } } },
     });
 }

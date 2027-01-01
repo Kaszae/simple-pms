@@ -14,7 +14,7 @@ const navItems = [
   { to: "/bookings", label: "Buchungen" },
   { to: "/availability", label: "Verfügbarkeit" },
   { to: "/guests", label: "Gäste" },
-  { to: "/changes", label: "Zuletzt geändert" },
+  { to: "/history", label: "Verlauf" },
 ];
 
 // Aktiver Eintrag: heller Hintergrund in der Hauptfarbe, sonst gedämpft

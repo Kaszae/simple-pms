@@ -6,10 +6,10 @@ import AvailabilityPage from "./pages/AvailabilityPage";
 import BookingDetailPage from "./pages/BookingDetailPage";
 import BookingFormPage from "./pages/BookingFormPage";
 import BookingsPage from "./pages/BookingsPage";
-import ChangesPage from "./pages/ChangesPage";
 import DashboardPage from "./pages/DashboardPage";
 import DeparturesPage from "./pages/DeparturesPage";
 import GuestsPage from "./pages/GuestsPage";
+import HistoryPage from "./pages/HistoryPage";
 import LoginPage from "./pages/LoginPage";
 import OccupancyPage from "./pages/OccupancyPage";
 
@@ -34,7 +34,7 @@ export const router = createBrowserRouter([
           { path: "/bookings/:id", element: <BookingDetailPage /> },    // Buchungsdetails
           { path: "/availability", element: <AvailabilityPage /> },     // Tab Verfügbarkeit
           { path: "/guests", element: <GuestsPage /> },                 // Tab Gäste
-          { path: "/changes", element: <ChangesPage /> },               // Tab Zuletzt geändert
+          { path: "/history", element: <HistoryPage /> },               // Tab Verlauf
         ],
       },
     ],

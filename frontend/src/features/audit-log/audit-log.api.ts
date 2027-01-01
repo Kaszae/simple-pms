@@ -16,10 +16,12 @@ export interface AuditLogEntry {
   after: unknown;  // Stand nachher (JSON)
 }
 
-// GET /api/audit-logs?limit=...&actions=CREATE,UPDATE,DELETE  -> die letzten Änderungen (ohne Anmeldungen)
-export async function getRecentChanges(limit: number): Promise<AuditLogEntry[]> {
+// GET /api/audit-logs?limit=...&actions=CREATE,UPDATE,DELETE&cursor=...
+// -> eine Seite des Verlaufs (nur Änderungen, ohne Anmeldungen), neueste zuerst.
+// cursor = ID des letzten schon geladenen Eintrags; ohne cursor: die neuesten.
+export async function getHistoryPage(limit: number, cursor?: string): Promise<AuditLogEntry[]> {
   const { data } = await apiClient.get<AuditLogEntry[]>("/audit-logs", {
-    params: { limit, actions: "CREATE,UPDATE,DELETE" },
+    params: { limit, actions: "CREATE,UPDATE,DELETE", cursor },
   });
   return data;
 }

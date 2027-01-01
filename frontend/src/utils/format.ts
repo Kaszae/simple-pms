@@ -23,12 +23,14 @@ export function formatShortDay(isoDate: string): string {
     .format(new Date(`${isoDate}T00:00:00Z`));
 }
 
-// Zeitpunkt (ISO mit Uhrzeit) nach deutscher Zeit: heute nur "15:32", sonst "31.12., 18:04"
+// Zeitpunkt (ISO mit Uhrzeit) nach deutscher Zeit: "Heute, 15:32", "Gestern, 18:04" oder "Mi., 30.12., 18:04"
 export function formatTimestamp(isoDateTime: string, now: Date = new Date()): string {
   const berlin = (options: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat("de-DE", { ...options, timeZone: "Europe/Berlin" });
+  const day = berlin({ year: "numeric", month: "2-digit", day: "2-digit" });
   const date = new Date(isoDateTime);
-  const sameDay = berlin({ dateStyle: "short" }).format(date) === berlin({ dateStyle: "short" }).format(now);
   const time = berlin({ hour: "2-digit", minute: "2-digit" }).format(date);
-  return sameDay ? time : `${berlin({ day: "numeric", month: "numeric" }).format(date)}, ${time}`;
+  if (day.format(date) === day.format(now)) return `Heute, ${time}`;
+  if (day.format(date) === day.format(new Date(now.getTime() - 24 * 60 * 60 * 1000))) return `Gestern, ${time}`;
+  return `${berlin({ weekday: "short", day: "numeric", month: "numeric" }).format(date)}, ${time}`;
 }
