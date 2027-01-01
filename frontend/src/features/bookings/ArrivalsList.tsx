@@ -1,20 +1,24 @@
 import { Link } from "react-router";
 import Alert from "../../components/Alert";
 import { getErrorMessage } from "../../api/errors";
-import type { Booking } from "../bookings/bookings.api";
-import { useArrivals } from "../bookings/useArrivals";
-import { useCheckIn } from "../bookings/useCheckIn";
 import { compareRooms, hotelColorClasses, roomTypeLabels, type Hotel } from "../rooms/room.labels";
+import { plural } from "../../utils/format";
+import type { Booking } from "./bookings.api";
+import { useArrivals } from "./useArrivals";
+import { useCheckIn } from "./useCheckIn";
 
-// Teil 2 der Startseite: Liste "Anreisen heute" mit Check-in-Haken.
+// Checkliste der Anreisen eines Tages mit Check-in-Haken (Seite /arrivals).
+
+// Mit Hotelfilter nur die Zimmer dieses Hotels (eine Buchung kann mehrere Hotels haben), sortiert
+function visibleRooms(booking: Booking, hotel?: Hotel) {
+  return (hotel ? booking.reservations.filter((r) => r.room.hotel === hotel) : [...booking.reservations])
+    .sort((a, b) => compareRooms(a.room, b.room));
+}
 
 function ArrivalRow({ booking, hotel }: { booking: Booking; hotel?: Hotel }) {
   const checkIn = useCheckIn(); // eigene Mutation pro Zeile: "speichert gerade" gilt nur für diese Buchung
 
-  // Mit Hotelfilter nur die Zimmer dieses Hotels zeigen (eine Buchung kann mehrere Hotels haben),
-  // sortiert nach Hotel und Zimmernummer
-  const rooms = (hotel ? booking.reservations.filter((r) => r.room.hotel === hotel) : [...booking.reservations])
-    .sort((a, b) => compareRooms(a.room, b.room));
+  const rooms = visibleRooms(booking, hotel);
   const persons = rooms.reduce((sum, r) => sum + r.guestCount, 0);
 
   // Während des Speicherns schon den neuen Zustand zeigen, danach den vom Backend
@@ -69,17 +73,23 @@ export default function ArrivalsList({ date, hotel }: { date: string | undefined
   // Nach Nachnamen sortiert: an der Rezeption sucht man den ankommenden Gast nach Namen
   const bookings = [...(data ?? [])].sort((a, b) => a.booker.lastName.localeCompare(b.booker.lastName, "de"));
   const checkedCount = bookings.filter((b) => b.checkedIn).length;
+  const allRooms = bookings.flatMap((b) => visibleRooms(b, hotel));
+  const persons = allRooms.reduce((sum, r) => sum + r.guestCount, 0);
 
   return (
-    <section className="mt-6 rounded-card border border-border bg-surface shadow-card">
-      <div className="flex items-baseline justify-between gap-4 border-b border-border px-4 py-3">
-        <h2 className="font-semibold">Anreisen heute</h2>
-        {data && bookings.length > 0 && (
+    <section aria-label="Anreisen" className="rounded-card border border-border bg-surface shadow-card">
+      {/* Kopf: wie viele Buchungen schon eingecheckt sind, z. B. "1 von 3" – wie die Kachel auf der Übersicht */}
+      {data && bookings.length > 0 && (
+        <div className="flex items-baseline justify-between gap-4 border-b border-border px-4 py-3">
+          <p className="text-lg font-semibold tabular-nums">
+            {checkedCount} von {bookings.length}
+            <span className="ml-1.5 text-sm font-normal text-muted">Buchungen eingecheckt</span>
+          </p>
           <span className="text-sm text-muted">
-            {checkedCount} von {bookings.length} eingecheckt
+            {plural(allRooms.length, "Zimmer", "Zimmer")} · {plural(persons, "Person", "Personen")}
           </span>
-        )}
-      </div>
+        </div>
+      )}
 
       {isError && (
         <div className="p-4">

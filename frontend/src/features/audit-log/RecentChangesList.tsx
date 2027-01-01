@@ -1,21 +1,17 @@
 import { Link } from "react-router";
 import Alert from "../../components/Alert";
 import { getErrorMessage } from "../../api/errors";
-import { describeAuditEntry } from "../audit-log/describeAuditEntry";
-import { useRecentChanges } from "../audit-log/useRecentChanges";
+import { describeAuditEntry } from "./describeAuditEntry";
+import { useRecentChanges } from "./useRecentChanges";
 import { formatTimestamp } from "../../utils/format";
 
-// Teil 5 der Startseite: die letzten Änderungen aus dem Audit-Log (wer hat wann was gemacht).
-// Gilt für alle Hotels – der Hotelfilter wirkt hier bewusst nicht.
-export default function RecentChanges() {
-  const { data, isPending, isError, error } = useRecentChanges(10);
+// Die letzten Änderungen aus dem Audit-Log (wer hat wann was gemacht), Seite /changes.
+// Gilt für alle Hotels – ein Eintrag lässt sich nicht sauber einem Hotel zuordnen.
+export default function RecentChangesList({ limit }: { limit: number }) {
+  const { data, isPending, isError, error } = useRecentChanges(limit);
 
   return (
-    <section className="mt-6 rounded-card border border-border bg-surface shadow-card">
-      <div className="flex items-baseline justify-between gap-4 border-b border-border px-4 py-3">
-        <h2 className="font-semibold">Zuletzt geändert</h2>
-        <span className="text-sm text-muted">alle Hotels</span>
-      </div>
+    <section aria-label="Änderungen" className="rounded-card border border-border bg-surface shadow-card">
 
       {isError && (
         <div className="p-4">

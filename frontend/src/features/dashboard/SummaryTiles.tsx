@@ -1,14 +1,32 @@
 import type { ReactNode } from "react";
+import { Link } from "react-router";
 import { hotelColorClasses, roomTypeLabels } from "../rooms/room.labels";
 import { plural } from "../../utils/format";
 import type { DashboardSummary } from "./dashboard.api";
 
 // Teil 1 der Startseite: Kennzahlen als Kacheln.
 
-function Tile({ title, value, unit, detail, children }: { title: string; value: ReactNode; unit?: string; detail?: ReactNode; children?: ReactNode }) {
-  return (
-    <section aria-label={title} className="rounded-card border border-border bg-surface p-4 shadow-card">
-      <h2 className="text-sm font-medium text-muted">{title}</h2>
+interface TileProps {
+  title: string;
+  value: ReactNode;
+  unit?: string;
+  detail?: ReactNode;
+  to?: string; // mit Ziel wird die ganze Kachel zum Link, z. B. zur Liste der Anreisen
+  children?: ReactNode;
+}
+
+function Tile({ title, value, unit, detail, to, children }: TileProps) {
+  const box = "block rounded-card border border-border bg-surface p-4 shadow-card";
+  const content = (
+    <section aria-label={title}>
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 className="text-sm font-medium text-muted">{title}</h2>
+        {to && (
+          <span aria-hidden="true" className="text-sm text-muted transition-colors group-hover:text-primary">
+            Liste →
+          </span>
+        )}
+      </div>
       <p className="mt-1 text-3xl font-semibold tabular-nums">
         {value}
         {unit && <span className="ml-1.5 text-base font-normal text-muted">{unit}</span>}
@@ -16,6 +34,14 @@ function Tile({ title, value, unit, detail, children }: { title: string; value: 
       {detail && <p className="mt-1 text-sm text-muted">{detail}</p>}
       {children}
     </section>
+  );
+
+  return to ? (
+    <Link to={to} className={`group ${box} transition-colors hover:border-primary`}>
+      {content}
+    </Link>
+  ) : (
+    <div className={box}>{content}</div>
   );
 }
 
@@ -28,26 +54,18 @@ function Bar({ percent, colorClass }: { percent: number; colorClass: string }) {
   );
 }
 
-export default function SummaryTiles({ summary, showByHotel }: { summary: DashboardSummary; showByHotel: boolean }) {
+// linkSearch: gewählter Hotelfilter für die Links der Kacheln, z. B. "?hotel=HPJ"
+export default function SummaryTiles({ summary, showByHotel, linkSearch }: { summary: DashboardSummary; showByHotel: boolean; linkSearch: string }) {
   const { arrivals, departures, inHouse, occupancy, freeTonight } = summary;
   const checkedInPercent = arrivals.bookings === 0 ? 0 : Math.round((arrivals.checkedIn / arrivals.bookings) * 100);
   const freeTotal = freeTonight.reduce((sum, f) => sum + f.free, 0);
 
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      <Tile
-        title="Anreisen heute"
-        value={arrivals.rooms}
-        unit="Zimmer"
-        detail={`${plural(arrivals.persons, "Person", "Personen")} · ${plural(arrivals.bookings, "Buchung", "Buchungen")}`}
-      />
-
-      <Tile title="Abreisen heute" value={departures.rooms} unit="Zimmer" detail={plural(departures.persons, "Person", "Personen")} />
-
-      <Tile title="Im Haus" value={inHouse.rooms} unit="Zimmer" detail={`${plural(inHouse.guests, "Gast", "Gäste")} heute Nacht`} />
-
+      {/* Eingecheckt: wie viele der heute anreisenden Buchungen schon abgehakt sind. Klick -> Checkliste */}
       <Tile
         title="Eingecheckt"
+        to={`/arrivals${linkSearch}`}
         value={arrivals.bookings === 0 ? "–" : `${arrivals.checkedIn} von ${arrivals.bookings}`}
         unit={arrivals.bookings === 0 ? undefined : "Buchungen"}
         detail={arrivals.bookings === 0 ? "Heute keine Anreisen" : undefined}
@@ -58,6 +76,17 @@ export default function SummaryTiles({ summary, showByHotel }: { summary: Dashbo
           </div>
         )}
       </Tile>
+
+      {/* Abreisen: nur die Anzahl, abgehakt wird hier nichts */}
+      <Tile
+        title="Abreisen heute"
+        to={`/departures${linkSearch}`}
+        value={departures.rooms}
+        unit="Zimmer"
+        detail={plural(departures.persons, "Person", "Personen")}
+      />
+
+      <Tile title="Im Haus" value={inHouse.rooms} unit="Zimmer" detail={`${plural(inHouse.guests, "Gast", "Gäste")} heute Nacht`} />
 
       <Tile title="Auslastung" value={`${occupancy.percent} %`} detail={`${occupancy.occupied} von ${occupancy.rooms} Zimmern belegt`}>
         {showByHotel && (

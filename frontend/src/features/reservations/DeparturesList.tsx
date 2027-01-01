@@ -1,23 +1,26 @@
 import Alert from "../../components/Alert";
 import { getErrorMessage } from "../../api/errors";
-import { useDepartures } from "../reservations/useDepartures";
+import { useDepartures } from "./useDepartures";
 import { compareRooms, hotelColorClasses, type Hotel } from "../rooms/room.labels";
-import { plural } from "../../utils/format";
 
-// Teil 3 der Startseite: Zimmer, die heute frei werden und geputzt werden müssen.
+// Zimmer, die an einem Tag frei werden und geputzt werden müssen (Seite /departures).
 // Bewusst schlicht: nur Hotel und Zimmer, keine Checkliste (kein Check-out).
 export default function DeparturesList({ date, hotel }: { date: string | undefined; hotel?: Hotel }) {
   const { data, isPending, isError, error, isPlaceholderData } = useDepartures(date, hotel);
   const rooms = [...(data ?? [])].sort((a, b) => compareRooms(a.room, b.room));
 
   return (
-    <section className="mt-6 rounded-card border border-border bg-surface shadow-card">
-      <div className="flex items-baseline justify-between gap-4 border-b border-border px-4 py-3">
-        <h2 className="font-semibold">Abreisen heute</h2>
-        {data && rooms.length > 0 && (
-          <span className="text-sm text-muted">{plural(rooms.length, "Zimmer wird", "Zimmer werden")} frei</span>
-        )}
-      </div>
+    <section aria-label="Abreisen" className="rounded-card border border-border bg-surface shadow-card">
+      {data && rooms.length > 0 && (
+        <div className="border-b border-border px-4 py-3">
+          <p className="text-lg font-semibold tabular-nums">
+            {rooms.length}
+            <span className="ml-1.5 text-sm font-normal text-muted">
+              {rooms.length === 1 ? "Zimmer wird frei" : "Zimmer werden frei"}
+            </span>
+          </p>
+        </div>
+      )}
 
       {isError && (
         <div className="p-4">
