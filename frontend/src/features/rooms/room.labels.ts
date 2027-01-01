@@ -17,3 +17,8 @@ export const hotelColorClasses: Record<Hotel, string> = {
   HJ2: "bg-hotel-hj2",
   HJaD: "bg-hotel-hjad",
 };
+
+// Sortiert Zimmer nach Hotel (Reihenfolge wie HOTELS) und dann "natürlich" nach Nummer: 1, 2, 10 statt 1, 10, 2
+export function compareRooms(a: { hotel: Hotel; roomNumber: string }, b: { hotel: Hotel; roomNumber: string }): number {
+  return HOTELS.indexOf(a.hotel) - HOTELS.indexOf(b.hotel) || a.roomNumber.localeCompare(b.roomNumber, "de", { numeric: true });
+}
