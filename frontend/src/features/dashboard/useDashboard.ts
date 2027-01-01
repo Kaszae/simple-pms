@@ -1,4 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { AUTO_REFRESH_MS } from "../../api/queryClient";
 import type { Hotel } from "../rooms/room.labels";
 import { getDashboard } from "./dashboard.api";
 
@@ -12,5 +13,7 @@ export function useDashboard(hotel?: Hotel) {
     queryFn: () => getDashboard(hotel),
     // Beim Umschalten des Hotels die alten Zahlen stehen lassen, bis die neuen da sind (kein Flackern)
     placeholderData: keepPreviousData,
+    // Jede Minute neu laden, solange die Startseite offen ist (siehe api/queryClient.ts)
+    refetchInterval: AUTO_REFRESH_MS,
   });
 }
