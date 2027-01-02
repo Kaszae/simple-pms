@@ -34,3 +34,27 @@ export function formatTimestamp(isoDateTime: string, now: Date = new Date()): st
   if (day.format(date) === day.format(new Date(now.getTime() - 24 * 60 * 60 * 1000))) return `Gestern, ${time}`;
   return `${berlin({ weekday: "short", day: "numeric", month: "numeric" }).format(date)}, ${time}`;
 }
+
+// "2027-01-01" -> "1.1." (kurz, z. B. im Kopf der Belegung)
+export function formatDayMonth(isoDate: string): string {
+  const [, month, day] = isoDate.split("-").map(Number);
+  return `${day}.${month}.`;
+}
+
+// Zeitraum lesbar: "1.–14. Januar 2027", "28. Dezember – 10. Januar 2027" bzw. über den Jahreswechsel
+// "28. Dezember 2026 – 10. Januar 2027"
+export function formatDayRange(from: string, to: string): string {
+  const parts = (iso: string) => {
+    const date = new Date(`${iso}T00:00:00Z`);
+    return {
+      day: date.getUTCDate(),
+      month: new Intl.DateTimeFormat("de-DE", { month: "long", timeZone: "UTC" }).format(date),
+      year: date.getUTCFullYear(),
+    };
+  };
+  const a = parts(from);
+  const b = parts(to);
+  if (a.year !== b.year) return `${a.day}. ${a.month} ${a.year} – ${b.day}. ${b.month} ${b.year}`;
+  if (a.month !== b.month) return `${a.day}. ${a.month} – ${b.day}. ${b.month} ${b.year}`;
+  return `${a.day}.–${b.day}. ${b.month} ${b.year}`;
+}

@@ -20,3 +20,9 @@ export async function getDepartures(date: string, hotel?: Hotel): Promise<Reserv
   const { data } = await apiClient.get<Reservation[]>("/reservations", { params: { departureDate: date, hotel } });
   return data;
 }
+
+// GET /api/reservations?from=...&to=...&hotel=...  -> alle Zimmer-Belegungen, die den Zeitraum [from, to) berühren
+export async function getReservationsInRange(from: string, to: string, hotel?: Hotel): Promise<Reservation[]> {
+  const { data } = await apiClient.get<Reservation[]>("/reservations", { params: { from, to, hotel } });
+  return data;
+}
