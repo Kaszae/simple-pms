@@ -170,7 +170,7 @@ export default function OccupancyGrid({ groups, reservations, days, today, dayWi
                     {/* Zimmertyp */}
                     <div className="relative flex items-end border-b border-border bg-surface" style={{ height: TYPE_ROW }}>
                       <div className="sticky left-0 px-3 pb-1 font-semibold text-sm text-muted">
-                        {type.label} ({type.rooms.length})
+                        {type.label}
                       </div>
                     </div>
 
