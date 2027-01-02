@@ -43,6 +43,7 @@ export interface AuditLogFilter {
     limit?: string;   // wie viele Einträge, Standard 10, höchstens 50
     actions?: string; // z. B. "CREATE,UPDATE,DELETE" (ohne Angabe: alle, auch LOGIN)
     cursor?: string;  // ID des letzten schon geladenen Eintrags -> die nächsten (älteren) Einträge
+    bookingId?: string; // nur Einträge zu dieser Buchung und ihren Zimmern (Verlauf in den Buchungsdetails)
 }
 
 export class AuditLogValidationError extends Error {} // -> 400
@@ -80,8 +81,21 @@ export async function listAuditLogs(filter: AuditLogFilter) {
         }
     }
 
+    const where: Prisma.AuditLogWhereInput = {};
+    if (actions) where.action = { in: actions };
+    if (filter.bookingId) {
+        // Zur Buchung gehören ihre eigenen Einträge und die ihrer Zimmer (Reservierungen).
+        // Eine Reservierung erkennt man an "bookingId" im gespeicherten Stand: after, bei DELETE nur before.
+        // (JSON-Filter von Prisma. Bei sehr vielen Einträgen wäre eine eigene Spalte mit Index schneller.)
+        where.OR = [
+            { entityType: "BOOKING", entityId: filter.bookingId },
+            { entityType: "RESERVATION", after: { path: ["bookingId"], equals: filter.bookingId } },
+            { entityType: "RESERVATION", before: { path: ["bookingId"], equals: filter.bookingId } },
+        ];
+    }
+
     return prisma.auditLog.findMany({
-        where: actions ? { action: { in: actions } } : {},
+        where,
         // id als zweites Sortierkriterium: feste Reihenfolge auch bei gleichem Zeitpunkt
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         take: limit,
