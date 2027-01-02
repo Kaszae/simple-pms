@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import * as bookingService from "./booking.service";
-import { BookingNotFoundError, BookingValidationError } from "./booking.service";
+import { BookingNotFoundError, BookingValidationError, type RoomChange } from "./booking.service";
 import { handleReservationError, pickReservationFields } from "../reservations/reservation.controller";
 
 // Controller: holt die Daten aus der Anfrage, ruft den Service auf und schickt die Antwort.
@@ -19,6 +19,18 @@ function handleError(error: unknown, res: Response) {
         return;
     }
     throw error; // alles andere: Express 5 macht daraus Status 500
+}
+
+// Liest den optionalen Zimmertausch: eine Liste aus { reservationId, roomId } (beides Text)
+function readRoomChanges(value: unknown): { roomChanges?: RoomChange[]; error?: string } {
+    if (value === undefined) return {};
+    const isChange = (c: unknown): c is RoomChange =>
+        typeof c === "object" && c !== null &&
+        typeof (c as RoomChange).reservationId === "string" && typeof (c as RoomChange).roomId === "string";
+    if (!Array.isArray(value) || !value.every(isChange)) {
+        return { error: "roomChanges muss eine Liste aus { reservationId, roomId } sein" };
+    }
+    return { roomChanges: value.map((c) => ({ reservationId: c.reservationId, roomId: c.roomId })) };
 }
 
 // Liest ein Zimmer aus dem Body und prüft, dass alle Pflichtfelder da sind.
@@ -113,7 +125,8 @@ export async function getBooking(req: Request<{ id: string }>, res: Response) {
 
 // PATCH /api/bookings/:id
 // { "bookerId"?: "...", "notes"?: "...", "checkedIn"?: true, "arrivalDate"?: "2027-06-02", "departureDate"?: "2027-06-05" }
-// arrivalDate/departureDate ändern den Zeitraum aller Zimmer der Buchung
+// arrivalDate/departureDate ändern den Zeitraum aller Zimmer der Buchung,
+// dazu optional "roomChanges": [{ "reservationId": "...", "roomId": "..." }] (Zimmer gleich mittauschen)
 export async function updateBooking(req: Request<{ id: string }>, res: Response) {
     const body = (req.body ?? {}) as Record<string, unknown>;
     if (body.bookerId !== undefined && typeof body.bookerId !== "string") {
@@ -130,6 +143,11 @@ export async function updateBooking(req: Request<{ id: string }>, res: Response)
             return;
         }
     }
+    const roomChanges = readRoomChanges(body.roomChanges);
+    if (roomChanges.error) {
+        res.status(400).json({ message: roomChanges.error });
+        return;
+    }
     const notes = readNotes(body.notes);
     if (notes.error) {
         res.status(400).json({ message: notes.error });
@@ -144,6 +162,7 @@ export async function updateBooking(req: Request<{ id: string }>, res: Response)
                 checkedIn: body.checkedIn as boolean | undefined,
                 arrivalDate: body.arrivalDate as string | undefined,
                 departureDate: body.departureDate as string | undefined,
+                roomChanges: roomChanges.roomChanges,
             },
             req.user!.userId,
         ));

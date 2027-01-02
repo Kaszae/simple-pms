@@ -29,6 +29,12 @@ export interface BookingChanges {
     checkedIn?: boolean;
     arrivalDate?: string;   // Zeitraum der ganzen Buchung: gilt für alle Zimmer
     departureDate?: string;
+    roomChanges?: RoomChange[]; // zusammen mit dem Zeitraum: Zimmer, die dann belegt sind, gegen freie tauschen
+}
+
+export interface RoomChange {
+    reservationId: string; // welches Zimmer der Buchung ...
+    roomId: string;        // ... bekommt welches neue Zimmer
 }
 
 export interface BookingFilter {
@@ -250,33 +256,47 @@ export async function listBookings(filter: BookingFilter) {
         .sort((a, b) => (a.arrivalDate ?? "").localeCompare(b.arrivalDate ?? ""));
 }
 
-// Bucher, Bemerkungen, Check-in-Haken oder Zeitraum (Anreise, Abreise) der ganzen Buchung ändern
+// Bucher, Bemerkungen, Check-in-Haken oder Zeitraum (Anreise, Abreise) der ganzen Buchung ändern.
+// Beim Zeitraum können gleich Zimmer mitgetauscht werden (roomChanges) – alles in einer Transaktion.
 export async function updateBooking(id: string, changes: BookingChanges, userId: string) {
     const existing = await findOrThrow(id);
     if (changes.bookerId !== undefined) {
         await checkBooker(changes.bookerId);
     }
 
-    // Neuer Zeitraum für alle Zimmer: Was nicht mitgeschickt wird, bleibt. Jedes Zimmer wird neu geprüft.
+    // Zimmertausch: welche Reservierung bekommt welches neue Zimmer?
+    const newRoomFor = new Map<string, string>();
+    for (const c of changes.roomChanges ?? []) {
+        if (!existing.reservations.some((r) => r.id === c.reservationId)) {
+            throw new BookingValidationError("Zimmertausch: Dieses Zimmer gehört nicht zur Buchung");
+        }
+        newRoomFor.set(c.reservationId, c.roomId);
+    }
+
+    // Neuer Zeitraum und/oder neue Zimmer: Was nicht mitgeschickt wird, bleibt. Jedes Zimmer wird neu geprüft.
     const movedRooms: Required<RoomToSave>[] = [];
-    if (changes.arrivalDate !== undefined || changes.departureDate !== undefined) {
+    if (changes.arrivalDate !== undefined || changes.departureDate !== undefined || newRoomFor.size > 0) {
         const arrivalDate = changes.arrivalDate !== undefined ? parseDate(changes.arrivalDate, "Anreise") : undefined;
         const departureDate = changes.departureDate !== undefined ? parseDate(changes.departureDate, "Abreise") : undefined;
         for (const r of existing.reservations) {
             const checked = await checkReservation({
-                roomId: r.roomId,
+                roomId: newRoomFor.get(r.id) ?? r.roomId, // prüft auch: passen die Personen ins neue Zimmer?
                 arrivalDate: arrivalDate ?? r.arrivalDate,
                 departureDate: departureDate ?? r.departureDate,
                 guestCount: r.guestCount,
             });
             movedRooms.push({ ...checked, id: r.id });
         }
+        checkNoOverlapWithinBooking(movedRooms); // kein Zimmer doppelt in der Buchung
     }
 
     return saveOrConflict(movedRooms, () =>
         prisma.$transaction(async (tx) => {
             for (const r of movedRooms) {
-                await tx.reservation.update({ where: { id: r.id }, data: { arrivalDate: r.arrivalDate, departureDate: r.departureDate } });
+                await tx.reservation.update({
+                    where: { id: r.id },
+                    data: { roomId: r.roomId, arrivalDate: r.arrivalDate, departureDate: r.departureDate },
+                });
             }
             const updated = await tx.booking.update({
                 where: { id },
