@@ -84,6 +84,11 @@ export function describeAuditEntry(entry: AuditLogEntry): { title: string; perso
           parts.push(after.checkedIn ? "eingecheckt" : "Check-in entfernt");
         }
         parts.push(...changes(before, after, bookingFields));
+        // Zimmer beim Ändern des Zeitraums getauscht? Dann unterscheiden sich die Zimmer vorher und nachher.
+        if (before.reservations && after.reservations) {
+          const roomsBefore = roomNames(before.reservations.map((r) => r.room));
+          if (roomsBefore !== roomNames(after.reservations.map((r) => r.room))) parts.push("Zimmer gewechselt");
+        }
         title = parts.length > 0 ? capitalize(parts.join(", ")) : "Buchung geändert";
       }
       break;

@@ -73,10 +73,12 @@ export async function addReservation(bookingId: string, room: NewRoom): Promise<
   return data;
 }
 
-// PATCH /api/bookings/:id { arrivalDate?, departureDate? }  -> Zeitraum für alle Zimmer ändern
+// PATCH /api/bookings/:id { arrivalDate?, departureDate?, roomChanges? }  -> Zeitraum für alle Zimmer ändern,
+// dabei Zimmer, die im neuen Zeitraum belegt sind, gleich gegen freie tauschen (alles oder nichts)
 export interface StayChanges {
   arrivalDate?: string;
   departureDate?: string;
+  roomChanges?: { reservationId: string; roomId: string }[];
 }
 
 export async function changeStay(bookingId: string, stay: StayChanges): Promise<Booking> {
