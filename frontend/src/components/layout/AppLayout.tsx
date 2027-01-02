@@ -1,10 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router";
 import { getCurrentUser } from "../../features/auth/auth.api";
 import { clearToken } from "../../features/auth/token";
 import Button from "../Button";
 import { buttonClasses } from "../buttonStyles";
+import type { LayoutContext } from "./useNotice";
 
 // Die Bereiche der Anwendung ("Tabs"). Reihenfolge = Reihenfolge in der Seitenleiste.
 // "end" bei der Übersicht: nur aktiv bei genau "/", nicht bei jeder Unterseite.
@@ -36,6 +37,15 @@ export default function AppLayout() {
   useEffect(() => {
     getCurrentUser().catch(() => { /* 401 behandelt der axios-Client */ });
   }, []);
+
+  // Kurze Meldung für alle Seiten (z. B. "Buchung storniert"), verschwindet nach 6 Sekunden
+  const [notice, setNotice] = useState<string | null>(null);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 6000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  const outletContext: LayoutContext = { showNotice: setNotice };
 
   function handleLogout() {
     clearToken();
@@ -73,7 +83,15 @@ export default function AppLayout() {
       {/* min-w-0: der Inhalt darf schmaler werden als breite Tabellen (die scrollen dann selbst) */}
       <main className="min-w-0 flex-1">
         <div className="mx-auto max-w-7xl p-6">
-          <Outlet />
+          {notice && (
+            <div role="status" className="mb-4 flex items-center justify-between gap-4 rounded-control bg-success-soft px-4 py-3 text-sm text-success">
+              <span>{notice}</span>
+              <button type="button" onClick={() => setNotice(null)} className="font-medium hover:underline">
+                Schließen
+              </button>
+            </div>
+          )}
+          <Outlet context={outletContext} />
         </div>
       </main>
     </div>

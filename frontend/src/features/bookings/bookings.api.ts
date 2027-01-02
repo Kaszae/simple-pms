@@ -41,3 +41,20 @@ export async function setCheckedIn(id: string, checkedIn: boolean): Promise<Book
   const { data } = await apiClient.patch<Booking>(`/bookings/${id}`, { checkedIn });
   return data;
 }
+
+// GET /api/bookings/:id  -> eine Buchung mit Bucher und allen Zimmern
+export async function getBooking(id: string): Promise<Booking> {
+  const { data } = await apiClient.get<Booking>(`/bookings/${id}`);
+  return data;
+}
+
+// PATCH /api/bookings/:id  -> Bemerkungen ändern (null = keine Bemerkungen)
+export async function updateBookingNotes(id: string, notes: string | null): Promise<Booking> {
+  const { data } = await apiClient.patch<Booking>(`/bookings/${id}`, { notes });
+  return data;
+}
+
+// DELETE /api/bookings/:id  -> ganze Buchung stornieren (die Zimmer werden mitgelöscht)
+export async function deleteBooking(id: string): Promise<void> {
+  await apiClient.delete(`/bookings/${id}`);
+}

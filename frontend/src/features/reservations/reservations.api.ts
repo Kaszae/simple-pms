@@ -26,3 +26,8 @@ export async function getReservationsInRange(from: string, to: string, hotel?: H
   const { data } = await apiClient.get<Reservation[]>("/reservations", { params: { from, to, hotel } });
   return data;
 }
+
+// DELETE /api/reservations/:id  -> ein Zimmer stornieren. War es das letzte, löscht das Backend die Buchung mit.
+export async function deleteReservation(id: string): Promise<void> {
+  await apiClient.delete(`/reservations/${id}`);
+}

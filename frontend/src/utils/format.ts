@@ -58,3 +58,17 @@ export function formatDayRange(from: string, to: string): string {
   if (a.month !== b.month) return `${a.day}. ${a.month} – ${b.day}. ${b.month} ${b.year}`;
   return `${a.day}.–${b.day}. ${b.month} ${b.year}`;
 }
+
+// Aufenthalt: "Fr., 1. Januar bis Mo., 4. Januar 2027" (über den Jahreswechsel mit beiden Jahren)
+export function formatStay(arrival: string, departure: string): string {
+  const format = (iso: string, withYear: boolean) =>
+    new Intl.DateTimeFormat("de-DE", {
+      weekday: "short",
+      day: "numeric",
+      month: "long",
+      ...(withYear ? { year: "numeric" } : {}),
+      timeZone: "UTC",
+    }).format(new Date(`${iso}T00:00:00Z`));
+  const sameYear = arrival.slice(0, 4) === departure.slice(0, 4);
+  return `${format(arrival, !sameYear)} bis ${format(departure, true)}`;
+}
