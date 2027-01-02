@@ -13,6 +13,7 @@ function readFilter(req: Request) {
         persons: query("persons"),
         from: query("from"),
         to: query("to"),
+        excludeBooking: query("excludeBooking"), // nur für /available
     };
 }
 
@@ -34,6 +35,7 @@ export async function listRooms(req: Request, res: Response) {
 }
 
 // GET /api/rooms/available?from=2027-06-01&to=2027-06-05  (+ dieselben Filter wie oben)
+// Optional &excludeBooking=<id>: die Zimmer dieser Buchung zählen nicht als belegt
 export async function findAvailableRooms(req: Request, res: Response) {
     const { from, to, ...filter } = readFilter(req);
     try {

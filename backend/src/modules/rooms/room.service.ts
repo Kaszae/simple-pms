@@ -14,6 +14,7 @@ export interface RoomFilter {
 export interface AvailabilityFilter extends RoomFilter {
     from: string; // Anreise, "JJJJ-MM-TT"
     to: string;   // Abreise, "JJJJ-MM-TT"
+    excludeBooking?: string; // Zimmer dieser Buchung zählen nicht als belegt (beim Ändern ihres Zeitraums)
 }
 
 export class RoomValidationError extends Error {} // -> 400
@@ -75,6 +76,8 @@ export async function listRooms(filter: RoomFilter) {
 
 // GET /api/rooms/available: freie Zimmer im Zeitraum [from, to)
 // Ein Zimmer ist frei, wenn es KEINE Reservierung hat, die sich mit dem Zeitraum überschneidet.
+// Mit excludeBooking werden die Reservierungen einer Buchung ignoriert: So sieht man beim Ändern ihres
+// Zeitraums, ob ihre Zimmer auch im neuen Zeitraum noch frei sind.
 export async function findAvailableRooms(filter: AvailabilityFilter) {
     const from = parseDate(filter.from, "from (Anreise)");
     const to = parseDate(filter.to, "to (Abreise)");
@@ -89,6 +92,9 @@ export async function findAvailableRooms(filter: AvailabilityFilter) {
                 none: {
                     arrivalDate: { lt: to },    // beginnt vor unserer Abreise
                     departureDate: { gt: from }, // und endet nach unserer Anreise
+                    // Beim Ändern belegt die Buchung ihre Zimmer selbst – das soll nicht mitzählen.
+                    // undefined heißt für Prisma: keine Bedingung.
+                    bookingId: filter.excludeBooking ? { not: filter.excludeBooking } : undefined,
                 },
             },
         },
