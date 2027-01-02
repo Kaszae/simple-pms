@@ -49,6 +49,12 @@ export async function getBooking(id: string): Promise<Booking> {
   return data;
 }
 
+// PATCH /api/bookings/:id  { bookerId }  -> einen anderen Gast als Bucher eintragen
+export async function changeBooker(id: string, bookerId: string): Promise<Booking> {
+  const { data } = await apiClient.patch<Booking>(`/bookings/${id}`, { bookerId });
+  return data;
+}
+
 // PATCH /api/bookings/:id  -> Bemerkungen ändern (null = keine Bemerkungen)
 export async function updateBookingNotes(id: string, notes: string | null): Promise<Booking> {
   const { data } = await apiClient.patch<Booking>(`/bookings/${id}`, { notes });

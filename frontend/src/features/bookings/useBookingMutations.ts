@@ -1,9 +1,18 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { deleteReservation, updateReservation, type ReservationChanges } from "../reservations/reservations.api";
 import { invalidateBookingData } from "./bookingKeys";
-import { addReservation, changeStay, deleteBooking, updateBookingNotes, type NewRoom, type StayChanges } from "./bookings.api";
+import { addReservation, changeBooker, changeStay, deleteBooking, updateBookingNotes, type NewRoom, type StayChanges } from "./bookings.api";
 
 // Änderungen an einer Buchung auf der Detailseite. Jede lädt danach die betroffenen Daten neu.
+
+// Anderen Gast als Bucher eintragen
+export function useChangeBooker(bookingId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (bookerId: string) => changeBooker(bookingId, bookerId),
+    onSuccess: () => invalidateBookingData(queryClient),
+  });
+}
 
 // Bemerkungen speichern
 export function useUpdateNotes(bookingId: string) {

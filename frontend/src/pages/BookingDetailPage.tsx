@@ -7,6 +7,7 @@ import { useNotice } from "../components/layout/useNotice";
 import { getErrorMessage } from "../api/errors";
 import { bookingKeys } from "../features/bookings/bookingKeys";
 import BookerCard from "../features/bookings/detail/BookerCard";
+import BookingHistory from "../features/bookings/detail/BookingHistory";
 import CancelBooking from "../features/bookings/detail/CancelBooking";
 import NotesCard from "../features/bookings/detail/NotesCard";
 import RoomList from "../features/bookings/detail/RoomList";
@@ -14,7 +15,7 @@ import StayHeader from "../features/bookings/detail/StayHeader";
 import { useBooking } from "../features/bookings/useBooking";
 
 // Seite: Buchungsdetails (/bookings/:id) – ansehen, einchecken, Bemerkung ändern, Zimmer ändern und
-// hinzufügen, Anreise verschieben, stornieren. Schritt 3 (Verlauf, Bucher wechseln) folgt.
+// hinzufügen, Zeitraum ändern, Bucher wechseln, stornieren. Dazu der Verlauf dieser Buchung.
 export default function BookingDetailPage() {
   const { id = "" } = useParams();
   const [gone, setGone] = useState(false); // storniert: nicht mehr nachladen (sonst kurz "nicht gefunden")
@@ -79,11 +80,12 @@ export default function BookingDetailPage() {
       {back}
       <StayHeader booking={booking} />
       <div className="grid gap-4 md:grid-cols-3">
-        <div className="md:col-span-2">
+        <div className="flex flex-col gap-4 md:col-span-2">
           <RoomList booking={booking} onNotice={showNotice} onBookingGone={handleGone} />
+          <BookingHistory bookingId={booking.id} />
         </div>
         <div className="flex flex-col gap-4">
-          <BookerCard booker={booking.booker} />
+          <BookerCard booking={booking} onNotice={showNotice} />
           <NotesCard booking={booking} />
         </div>
       </div>

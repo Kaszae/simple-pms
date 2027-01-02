@@ -62,7 +62,8 @@ function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-export function describeAuditEntry(entry: AuditLogEntry): { title: string; person: string; rooms: string } {
+// previousPerson: beim Wechsel des Buchers, wer es vorher war
+export function describeAuditEntry(entry: AuditLogEntry): { title: string; person: string; rooms: string; previousPerson?: string } {
   const before = asSnapshot(entry.before);
   const after = asSnapshot(entry.after);
   const current = entry.action === "DELETE" ? before : after; // bei DELETE gibt es nur "vorher"
@@ -109,5 +110,9 @@ export function describeAuditEntry(entry: AuditLogEntry): { title: string; perso
       title = entry.action === "LOGIN" ? "Anmeldung" : "Änderung";
   }
 
-  return { title, person: person ?? "", rooms };
+  const bookerChanged =
+    entry.entityType === "BOOKING" && before.bookerId !== undefined && after.bookerId !== undefined && before.bookerId !== after.bookerId;
+  const previousPerson = bookerChanged ? personName(before.booker) : undefined;
+
+  return { title, person: person ?? "", rooms, previousPerson };
 }
