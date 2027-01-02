@@ -25,7 +25,8 @@ export interface Booking {
   bookerId: string;
   notes: string | null;
   checkedIn: boolean;
-  arrivalDate: string | null; // aus den Zimmern abgeleitet (alle reisen am selben Tag an)
+  arrivalDate: string | null;   // aus den Zimmern abgeleitet (alle reisen am selben Tag an ...
+  departureDate: string | null; // ... und am selben Tag ab)
   booker: Booker;
   reservations: BookingReservation[];
 }
@@ -57,4 +58,28 @@ export async function updateBookingNotes(id: string, notes: string | null): Prom
 // DELETE /api/bookings/:id  -> ganze Buchung stornieren (die Zimmer werden mitgelöscht)
 export async function deleteBooking(id: string): Promise<void> {
   await apiClient.delete(`/bookings/${id}`);
+}
+
+// POST /api/bookings/:id/reservations  -> ein Zimmer hinzufügen (Zeitraum = Zeitraum der Buchung)
+export interface NewRoom {
+  roomId: string;
+  arrivalDate: string;
+  departureDate: string;
+  guestCount: number;
+}
+
+export async function addReservation(bookingId: string, room: NewRoom): Promise<Booking> {
+  const { data } = await apiClient.post<Booking>(`/bookings/${bookingId}/reservations`, room);
+  return data;
+}
+
+// PATCH /api/bookings/:id { arrivalDate?, departureDate? }  -> Zeitraum für alle Zimmer ändern
+export interface StayChanges {
+  arrivalDate?: string;
+  departureDate?: string;
+}
+
+export async function changeStay(bookingId: string, stay: StayChanges): Promise<Booking> {
+  const { data } = await apiClient.patch<Booking>(`/bookings/${bookingId}`, stay);
+  return data;
 }

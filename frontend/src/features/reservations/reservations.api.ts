@@ -31,3 +31,15 @@ export async function getReservationsInRange(from: string, to: string, hotel?: H
 export async function deleteReservation(id: string): Promise<void> {
   await apiClient.delete(`/reservations/${id}`);
 }
+
+// PATCH /api/reservations/:id  -> ein Zimmer ändern (nur die geschickten Felder).
+// Den Zeitraum ändert man für die ganze Buchung (changeStay), weil alle Zimmer am selben Tag an- und abreisen.
+export interface ReservationChanges {
+  roomId?: string;
+  guestCount?: number;
+}
+
+export async function updateReservation(id: string, changes: ReservationChanges): Promise<Reservation> {
+  const { data } = await apiClient.patch<Reservation>(`/reservations/${id}`, changes);
+  return data;
+}

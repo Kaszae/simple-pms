@@ -18,7 +18,7 @@ interface Snapshot extends Person {
   notes?: string | null;
   checkedIn?: boolean;
   arrivalDate?: string | null;
-  departureDate?: string;
+  departureDate?: string | null;
   guestCount?: number;
 }
 
@@ -49,6 +49,7 @@ const bookingFields: [keyof Snapshot, string][] = [
   ["notes", "Bemerkungen geändert"],
   ["bookerId", "Bucher geändert"],
   ["arrivalDate", "Anreise verschoben"],
+  ["departureDate", "Abreise verschoben"],
 ];
 const reservationFields: [keyof Snapshot, string][] = [
   ["roomId", "Zimmer gewechselt"],

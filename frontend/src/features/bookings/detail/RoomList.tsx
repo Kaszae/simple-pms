@@ -4,25 +4,37 @@ import { formatShortDay, plural } from "../../../utils/format";
 import { compareRooms, hotelColorClasses, roomTypeLabels } from "../../rooms/room.labels";
 import type { Booking } from "../bookings.api";
 import { useCancelReservation } from "../useBookingMutations";
+import AddRoomForm from "./AddRoomForm";
 import ConfirmPanel from "./ConfirmPanel";
+import RoomEditForm from "./RoomEditForm";
+import StayForm from "./StayForm";
 
-// Die Zimmer der Buchung, je Zimmer mit Abreise und Personen. Stornieren mit Bestätigung in der Zeile.
+// Die Zimmer der Buchung: je Zimmer Abreise und Personen, "Ändern" und "Stornieren" klappen direkt in
+// der Zeile auf. Darunter "Zimmer hinzufügen" und "Zeitraum ändern" (gilt für alle Zimmer).
+// Es ist immer nur eine Sache aufgeklappt – öffnet man eine andere, schließt sich die vorige.
+type Open =
+  | { kind: "edit"; id: string }
+  | { kind: "cancel"; id: string }
+  | { kind: "add" }
+  | { kind: "stay" }
+  | null;
+
 interface Props {
   booking: Booking;
-  onRoomCancelled: (message: string) => void;   // Meldung, Seite bleibt
+  onNotice: (message: string) => void;          // Meldung, Seite bleibt
   onBookingGone: (message: string) => void;     // letztes Zimmer storniert -> Buchung ist weg
 }
 
-export default function RoomList({ booking, onRoomCancelled, onBookingGone }: Props) {
-  const [confirmId, setConfirmId] = useState<string | null>(null); // Zimmer, dessen Bestätigung offen ist
+export default function RoomList({ booking, onNotice, onBookingGone }: Props) {
+  const [open, setOpen] = useState<Open>(null);
   const cancel = useCancelReservation(booking.id);
   const rooms = [...booking.reservations].sort((a, b) => compareRooms(a.room, b.room));
   const isLast = rooms.length === 1;
-
-  function openConfirm(id: string) {
-    cancel.reset(); // alte Fehlermeldung weg
-    setConfirmId(id);
-  }
+  const close = () => setOpen(null);
+  const done = (message: string) => {
+    setOpen(null);
+    onNotice(message);
+  };
 
   return (
     <section aria-label="Zimmer" className="rounded-card border border-border bg-surface">
@@ -30,6 +42,7 @@ export default function RoomList({ booking, onRoomCancelled, onBookingGone }: Pr
       <ul className="divide-y divide-border">
         {rooms.map((r) => {
           const name = `${r.room.hotel} ${r.room.roomNumber}`;
+          const isOpen = open !== null && "id" in open && open.id === r.id;
           return (
             <li key={r.id} className="px-4 py-3">
               <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
@@ -40,33 +53,42 @@ export default function RoomList({ booking, onRoomCancelled, onBookingGone }: Pr
                 <span className="w-36 text-muted">{roomTypeLabels[r.room.roomType]}</span>
                 <span>bis {formatShortDay(r.departureDate)}</span>
                 <span>{plural(r.guestCount, "Person", "Personen")}</span>
-                {confirmId !== r.id && (
-                  <button
-                    type="button"
-                    onClick={() => openConfirm(r.id)}
-                    className="ml-auto text-sm font-medium text-danger hover:underline"
-                    aria-label={`Zimmer ${name} stornieren`}
-                  >
-                    Stornieren
-                  </button>
+                {!isOpen && (
+                  <span className="ml-auto flex gap-4">
+                    <button type="button" onClick={() => setOpen({ kind: "edit", id: r.id })} className="text-sm font-medium text-primary hover:underline" aria-label={`Zimmer ${name} ändern`}>
+                      Ändern
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        cancel.reset(); // alte Fehlermeldung weg
+                        setOpen({ kind: "cancel", id: r.id });
+                      }}
+                      className="text-sm font-medium text-danger hover:underline"
+                      aria-label={`Zimmer ${name} stornieren`}
+                    >
+                      Stornieren
+                    </button>
+                  </span>
                 )}
               </div>
 
-              {confirmId === r.id && (
+              {open?.kind === "edit" && open.id === r.id && <RoomEditForm reservation={r} onDone={done} onCancel={close} />}
+
+              {open?.kind === "cancel" && open.id === r.id && (
                 <ConfirmPanel
                   label={`Stornieren von ${name} bestätigen`}
                   confirmText="Stornieren"
                   pending={cancel.isPending}
                   error={cancel.isError ? `Nicht storniert: ${getErrorMessage(cancel.error)}` : undefined}
-                  onCancel={() => setConfirmId(null)}
+                  onCancel={close}
                   onConfirm={() =>
                     cancel.mutate(
                       { reservationId: r.id, isLast },
                       {
                         onSuccess: () => {
-                          setConfirmId(null);
                           if (isLast) onBookingGone(`Buchung von ${booking.booker.firstName} ${booking.booker.lastName} storniert.`);
-                          else onRoomCancelled(`Zimmer ${name} storniert.`);
+                          else done(`Zimmer ${name} storniert.`);
                         },
                       },
                     )
@@ -82,6 +104,24 @@ export default function RoomList({ booking, onRoomCancelled, onBookingGone }: Pr
           );
         })}
       </ul>
+
+      {/* Fuß: weitere Änderungen an der Buchung */}
+      <div className="border-t border-border px-4 py-3">
+        {open?.kind === "add" ? (
+          <AddRoomForm booking={booking} onDone={done} onCancel={close} />
+        ) : open?.kind === "stay" ? (
+          <StayForm booking={booking} onDone={done} onCancel={close} />
+        ) : (
+          <div className="flex flex-wrap gap-4">
+            <button type="button" onClick={() => setOpen({ kind: "add" })} className="text-sm font-semibold text-primary hover:underline">
+              Zimmer hinzufügen
+            </button>
+            <button type="button" onClick={() => setOpen({ kind: "stay" })} className="text-sm font-semibold text-primary hover:underline">
+              Zeitraum ändern
+            </button>
+          </div>
+        )}
+      </div>
     </section>
   );
 }

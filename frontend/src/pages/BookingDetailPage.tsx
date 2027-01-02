@@ -13,8 +13,8 @@ import RoomList from "../features/bookings/detail/RoomList";
 import StayHeader from "../features/bookings/detail/StayHeader";
 import { useBooking } from "../features/bookings/useBooking";
 
-// Seite: Buchungsdetails (/bookings/:id) – ansehen, einchecken, Bemerkung ändern, stornieren.
-// Schritt 2 (Zimmer ändern/hinzufügen, Anreise verschieben) und 3 (Verlauf, Bucher wechseln) folgen.
+// Seite: Buchungsdetails (/bookings/:id) – ansehen, einchecken, Bemerkung ändern, Zimmer ändern und
+// hinzufügen, Anreise verschieben, stornieren. Schritt 3 (Verlauf, Bucher wechseln) folgt.
 export default function BookingDetailPage() {
   const { id = "" } = useParams();
   const [gone, setGone] = useState(false); // storniert: nicht mehr nachladen (sonst kurz "nicht gefunden")
@@ -80,7 +80,7 @@ export default function BookingDetailPage() {
       <StayHeader booking={booking} />
       <div className="grid gap-4 md:grid-cols-3">
         <div className="md:col-span-2">
-          <RoomList booking={booking} onRoomCancelled={showNotice} onBookingGone={handleGone} />
+          <RoomList booking={booking} onNotice={showNotice} onBookingGone={handleGone} />
         </div>
         <div className="flex flex-col gap-4">
           <BookerCard booker={booking.booker} />

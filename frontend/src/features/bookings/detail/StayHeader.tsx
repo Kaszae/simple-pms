@@ -9,8 +9,7 @@ import { useCheckIn } from "../useCheckIn";
 export default function StayHeader({ booking }: { booking: Booking }) {
   const checkIn = useCheckIn();
   const arrival = booking.arrivalDate ?? booking.reservations[0].arrivalDate;
-  // Die Abreise kann pro Zimmer verschieden sein: im Kopf die späteste
-  const departure = booking.reservations.reduce((latest, r) => (r.departureDate > latest ? r.departureDate : latest), arrival);
+  const departure = booking.departureDate ?? booking.reservations[0].departureDate;
   const persons = booking.reservations.reduce((sum, r) => sum + r.guestCount, 0);
   const isArrivalDay = arrival === todayInBerlin();
   // Während des Speicherns schon den neuen Zustand zeigen
