@@ -15,7 +15,7 @@ import { Hotel } from "../../generated/prisma/client";
 
 // Geschäftslogik für Buchungen. Eine Buchung ist die Klammer um eine oder mehrere
 // Reservierungen (eine pro Zimmer). Sie hat einen Bucher (Guest), Bemerkungen und den Check-in-Haken.
-// Regel: Alle Zimmer einer Buchung reisen am selben Tag an (die Abreise darf verschieden sein).
+// Regel: Alle Zimmer einer Buchung reisen am selben Tag an und am selben Tag ab.
 
 export interface BookingInput {
     bookerId: string;
@@ -27,7 +27,8 @@ export interface BookingChanges {
     bookerId?: string;
     notes?: string | null;
     checkedIn?: boolean;
-    arrivalDate?: string; // verschiebt die Anreise aller Zimmer der Buchung
+    arrivalDate?: string;   // Zeitraum der ganzen Buchung: gilt für alle Zimmer
+    departureDate?: string;
 }
 
 export interface BookingFilter {
@@ -52,13 +53,19 @@ const bookingInclude = {
 
 type BookingWithDetails = Prisma.BookingGetPayload<{ include: typeof bookingInclude }>;
 
-// Datumswerte als "JJJJ-MM-TT" ausgeben. Die Anreise der Buchung wird aus den Zimmern abgeleitet
-// (alle Zimmer reisen am selben Tag an) und nicht doppelt gespeichert.
+// Datumswerte als "JJJJ-MM-TT" ausgeben. Anreise und Abreise der Buchung werden aus den Zimmern
+// abgeleitet (alle Zimmer reisen am selben Tag an und ab) und nicht doppelt gespeichert.
+// Als Abreise gilt die späteste – ältere Buchungen können noch verschiedene Abreisen haben.
 function toResponse(booking: BookingWithDetails) {
     const first = booking.reservations[0];
+    const departure = booking.reservations.reduce<Date | null>(
+        (latest, r) => (latest === null || r.departureDate > latest ? r.departureDate : latest),
+        null,
+    );
     return {
         ...booking,
         arrivalDate: first ? formatDate(first.arrivalDate) : null,
+        departureDate: departure ? formatDate(departure) : null,
         reservations: booking.reservations.map((r) => ({
             ...r,
             arrivalDate: formatDate(r.arrivalDate),
@@ -94,11 +101,15 @@ function checkNoOverlapWithinBooking(rooms: CheckedReservation[]) {
     }
 }
 
-// Regel: Alle Zimmer einer Buchung reisen am selben Tag an.
-function checkSameArrival(rooms: CheckedReservation[]) {
-    const first = rooms[0]?.arrivalDate.getTime();
-    if (rooms.some((r) => r.arrivalDate.getTime() !== first)) {
+// Regel: Alle Zimmer einer Buchung reisen am selben Tag an und am selben Tag ab.
+function checkSameDates(rooms: CheckedReservation[]) {
+    const [first] = rooms;
+    if (!first) return;
+    if (rooms.some((r) => r.arrivalDate.getTime() !== first.arrivalDate.getTime())) {
         throw new BookingValidationError("Alle Zimmer einer Buchung müssen am selben Tag anreisen");
+    }
+    if (rooms.some((r) => r.departureDate.getTime() !== first.departureDate.getTime())) {
+        throw new BookingValidationError("Alle Zimmer einer Buchung müssen am selben Tag abreisen");
     }
 }
 
@@ -153,7 +164,7 @@ export async function createBooking(input: BookingInput, userId: string) {
     for (const room of input.rooms) {
         rooms.push(await prepareReservation(room));
     }
-    checkSameArrival(rooms);
+    checkSameDates(rooms);
     checkNoOverlapWithinBooking(rooms);
 
     return saveOrConflict(rooms, () =>
@@ -178,12 +189,13 @@ export async function addReservation(bookingId: string, input: ReservationInput,
     const booking = await findOrThrow(bookingId);
     const room = await prepareReservation(input);
 
-    // Das neue Zimmer muss am selben Tag anreisen wie die übrigen Zimmer der Buchung
-    const existingArrival = booking.reservations[0]?.arrivalDate;
-    if (existingArrival && existingArrival.getTime() !== room.arrivalDate.getTime()) {
-        throw new BookingValidationError(
-            `Alle Zimmer einer Buchung müssen am selben Tag anreisen (hier: ${formatDate(existingArrival)})`,
-        );
+    // Das neue Zimmer muss am selben Tag an- und abreisen wie die übrigen Zimmer der Buchung
+    const stay = toResponse(booking);
+    if (stay.arrivalDate && stay.arrivalDate !== formatDate(room.arrivalDate)) {
+        throw new BookingValidationError(`Alle Zimmer einer Buchung müssen am selben Tag anreisen (hier: ${stay.arrivalDate})`);
+    }
+    if (stay.departureDate && stay.departureDate !== formatDate(room.departureDate)) {
+        throw new BookingValidationError(`Alle Zimmer einer Buchung müssen am selben Tag abreisen (hier: ${stay.departureDate})`);
     }
 
     return saveOrConflict([room], () =>
@@ -238,20 +250,24 @@ export async function listBookings(filter: BookingFilter) {
         .sort((a, b) => (a.arrivalDate ?? "").localeCompare(b.arrivalDate ?? ""));
 }
 
-// Bucher, Bemerkungen, Check-in-Haken oder Anreise der ganzen Buchung ändern
+// Bucher, Bemerkungen, Check-in-Haken oder Zeitraum (Anreise, Abreise) der ganzen Buchung ändern
 export async function updateBooking(id: string, changes: BookingChanges, userId: string) {
     const existing = await findOrThrow(id);
     if (changes.bookerId !== undefined) {
         await checkBooker(changes.bookerId);
     }
 
-    // Neue Anreise für alle Zimmer: jedes Zimmer mit seiner Abreise neu prüfen
+    // Neuer Zeitraum für alle Zimmer: Was nicht mitgeschickt wird, bleibt. Jedes Zimmer wird neu geprüft.
     const movedRooms: Required<RoomToSave>[] = [];
-    if (changes.arrivalDate !== undefined) {
-        const arrivalDate = parseDate(changes.arrivalDate, "Anreise");
+    if (changes.arrivalDate !== undefined || changes.departureDate !== undefined) {
+        const arrivalDate = changes.arrivalDate !== undefined ? parseDate(changes.arrivalDate, "Anreise") : undefined;
+        const departureDate = changes.departureDate !== undefined ? parseDate(changes.departureDate, "Abreise") : undefined;
         for (const r of existing.reservations) {
             const checked = await checkReservation({
-                roomId: r.roomId, arrivalDate, departureDate: r.departureDate, guestCount: r.guestCount,
+                roomId: r.roomId,
+                arrivalDate: arrivalDate ?? r.arrivalDate,
+                departureDate: departureDate ?? r.departureDate,
+                guestCount: r.guestCount,
             });
             movedRooms.push({ ...checked, id: r.id });
         }
@@ -260,7 +276,7 @@ export async function updateBooking(id: string, changes: BookingChanges, userId:
     return saveOrConflict(movedRooms, () =>
         prisma.$transaction(async (tx) => {
             for (const r of movedRooms) {
-                await tx.reservation.update({ where: { id: r.id }, data: { arrivalDate: r.arrivalDate } });
+                await tx.reservation.update({ where: { id: r.id }, data: { arrivalDate: r.arrivalDate, departureDate: r.departureDate } });
             }
             const updated = await tx.booking.update({
                 where: { id },

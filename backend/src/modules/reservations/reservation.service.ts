@@ -173,8 +173,9 @@ export async function getReservation(id: string) {
     return toResponse(await findOrThrow(id));
 }
 
-// PATCH: ein Zimmer ändern (Zimmer, Zeitraum, Personen). Nur die geschickten Felder ändern sich,
-// geprüft wird das Ergebnis, also die bisherige Reservierung zusammen mit den Änderungen.
+// PATCH: ein Zimmer ändern (Zimmer, Personen; den Zeitraum nur, wenn es das einzige Zimmer der Buchung ist).
+// Nur die geschickten Felder ändern sich, geprüft wird das Ergebnis, also die bisherige Reservierung
+// zusammen mit den Änderungen.
 // Der Check-in-Haken gehört zur Buchung (PATCH /bookings/:id).
 export async function updateReservation(id: string, changes: Partial<ReservationInput>, userId: string) {
     const existing = await findOrThrow(id);
@@ -186,13 +187,16 @@ export async function updateReservation(id: string, changes: Partial<Reservation
         guestCount: changes.guestCount ?? existing.guestCount,
     });
 
-    // Regel: Alle Zimmer einer Buchung reisen am selben Tag an.
-    // Hat die Buchung weitere Zimmer, darf sich die Anreise eines einzelnen Zimmers nicht ändern.
-    if (data.arrivalDate.getTime() !== existing.arrivalDate.getTime()) {
+    // Regel: Alle Zimmer einer Buchung reisen am selben Tag an und am selben Tag ab.
+    // Hat die Buchung weitere Zimmer, darf sich der Zeitraum eines einzelnen Zimmers nicht ändern.
+    const datesChanged =
+        data.arrivalDate.getTime() !== existing.arrivalDate.getTime() ||
+        data.departureDate.getTime() !== existing.departureDate.getTime();
+    if (datesChanged) {
         const otherRooms = await prisma.reservation.count({ where: { bookingId: existing.bookingId, id: { not: id } } });
         if (otherRooms > 0) {
             throw new ReservationValidationError(
-                "Alle Zimmer einer Buchung reisen am selben Tag an – die Anreise bitte für die ganze Buchung ändern (PATCH /bookings/:id)",
+                "Alle Zimmer einer Buchung reisen am selben Tag an und ab – den Zeitraum bitte für die ganze Buchung ändern (PATCH /bookings/:id)",
             );
         }
     }

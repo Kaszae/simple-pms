@@ -5,7 +5,7 @@ import type { Hotel } from "../generated/prisma/client";
 // Zimmer: über Hotel + Zimmernummer aus rooms.data.ts.
 // Absichtlich dabei: zwei direkt aufeinanderfolgende Buchungen im selben Zimmer (HPJ 1),
 // eine Buchung über den Monatswechsel Mai/Juni und eine über Juni/Juli,
-// und zwei Buchungen mit mehreren Zimmern (eine davon mit unterschiedlicher Abreise).
+// und zwei Buchungen mit mehreren Zimmern (alle Zimmer einer Buchung reisen am selben Tag an und ab).
 export interface DevBookingRoom {
     hotel: Hotel;
     roomNumber: string;
@@ -31,10 +31,10 @@ export const devBookings: DevBooking[] = [
     { booker: "hanna.schmidt@example.com", notes: "laktoseintolerant", rooms: [
         { hotel: "HPJ", roomNumber: "2", arrivalDate: "2027-06-03", departureDate: "2027-06-10", guestCount: 2 },
     ] },
-    // Mehrere Zimmer, ein Zimmer reist früher ab
-    { booker: "peter.hansen@example.com", notes: "Eltern reisen einen Tag früher ab", rooms: [
+    // Mehrere Zimmer, Eltern im Nebenzimmer
+    { booker: "peter.hansen@example.com", notes: "Eltern im Nebenzimmer", rooms: [
         { hotel: "HPJ", roomNumber: "5a", arrivalDate: "2027-06-12", departureDate: "2027-06-15", guestCount: 2 },
-        { hotel: "HPJ", roomNumber: "6a", arrivalDate: "2027-06-12", departureDate: "2027-06-14", guestCount: 2 },
+        { hotel: "HPJ", roomNumber: "6a", arrivalDate: "2027-06-12", departureDate: "2027-06-15", guestCount: 2 },
     ] },
     // Mehrere Zimmer, gleicher Zeitraum (Familie)
     { booker: "thomas.klein@example.com", notes: "Familienfeier, Zimmer nebeneinander", rooms: [

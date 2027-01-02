@@ -112,7 +112,8 @@ export async function getBooking(req: Request<{ id: string }>, res: Response) {
 }
 
 // PATCH /api/bookings/:id
-// { "bookerId"?: "...", "notes"?: "...", "checkedIn"?: true, "arrivalDate"?: "2027-06-02" }
+// { "bookerId"?: "...", "notes"?: "...", "checkedIn"?: true, "arrivalDate"?: "2027-06-02", "departureDate"?: "2027-06-05" }
+// arrivalDate/departureDate ändern den Zeitraum aller Zimmer der Buchung
 export async function updateBooking(req: Request<{ id: string }>, res: Response) {
     const body = (req.body ?? {}) as Record<string, unknown>;
     if (body.bookerId !== undefined && typeof body.bookerId !== "string") {
@@ -123,9 +124,11 @@ export async function updateBooking(req: Request<{ id: string }>, res: Response)
         res.status(400).json({ message: "checkedIn muss true oder false sein" });
         return;
     }
-    if (body.arrivalDate !== undefined && typeof body.arrivalDate !== "string") {
-        res.status(400).json({ message: "arrivalDate muss Text sein (JJJJ-MM-TT)" });
-        return;
+    for (const key of ["arrivalDate", "departureDate"]) {
+        if (body[key] !== undefined && typeof body[key] !== "string") {
+            res.status(400).json({ message: `${key} muss Text sein (JJJJ-MM-TT)` });
+            return;
+        }
     }
     const notes = readNotes(body.notes);
     if (notes.error) {
@@ -140,6 +143,7 @@ export async function updateBooking(req: Request<{ id: string }>, res: Response)
                 notes: notes.notes,
                 checkedIn: body.checkedIn as boolean | undefined,
                 arrivalDate: body.arrivalDate as string | undefined,
+                departureDate: body.departureDate as string | undefined,
             },
             req.user!.userId,
         ));
